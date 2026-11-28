@@ -2,155 +2,155 @@ goos: darwin
 goarch: arm64
 pkg: github.com/omnibuf/omnibuf-go/benchmarks
 cpu: Apple M1 Pro
-BenchmarkMarshal_JSONv2-8                                      	  690464	      1704 ns/op	     896 B/op	       1 allocs/op
-BenchmarkUnmarshal_JSONv2_SafeAlloc-8                          	  390909	      3052 ns/op	     600 B/op	      10 allocs/op
-BenchmarkUnmarshal_JSONv2_Reuse-8                              	  444211	      2712 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLargeNested_JSONv2-8                                  	   39387	     30417 ns/op	   40976 B/op	       1 allocs/op
-BenchmarkJSONv2_ReadModifyWrite-8                              	  265998	      4503 ns/op	     898 B/op	       1 allocs/op
-BenchmarkEmbeddedSubMsgGrow_JSONv2-8                           	   36817	     32640 ns/op	   24790 B/op	       1 allocs/op
-BenchmarkMarshal_OmniBuf_Direct_ReuseBuf-8                     	12881847	        93.64 ns/op	       0 B/op	       0 allocs/op
-BenchmarkMarshal_OmniBuf_ReuseBuf-8                            	 5498551	       217.1 ns/op	       0 B/op	       0 allocs/op
-BenchmarkMarshal_OmniBuf_FreshAlloc-8                          	 3959416	       303.8 ns/op	     384 B/op	       1 allocs/op
-BenchmarkMarshal_OmniBuf_SelfDescribing_ReuseBuf-8             	 5364666	       222.7 ns/op	       0 B/op	       0 allocs/op
-BenchmarkMarshal_Protobuf_ProtoWire_ReuseBuf-8                 	 6091465	       194.9 ns/op	       0 B/op	       0 allocs/op
-BenchmarkMarshal_Protobuf_Official_MarshalAppend-8             	 2153690	       560.7 ns/op	       0 B/op	       0 allocs/op
-BenchmarkMarshal_Protobuf_Official_FreshAlloc-8                	 1979108	       609.6 ns/op	     352 B/op	       1 allocs/op
-BenchmarkMarshal_FlatBuffers_ReuseBuilder-8                    	 2173221	       553.7 ns/op	       0 B/op	       0 allocs/op
-BenchmarkMarshal_CapnProto-8                                   	 1212219	       993.3 ns/op	     720 B/op	       3 allocs/op
-BenchmarkMarshal_Msgpack-8                                     	  756906	      1545 ns/op	    2056 B/op	       7 allocs/op
-BenchmarkMarshal_JSON-8                                        	  723992	      1656 ns/op	     896 B/op	       1 allocs/op
-BenchmarkMarshal_Avro-8                                        	 2952056	       408.8 ns/op	     320 B/op	       1 allocs/op
-BenchmarkUnmarshal_OmniBuf_ZeroCopy-8                          	10763260	       111.2 ns/op	       0 B/op	       0 allocs/op
-BenchmarkUnmarshal_OmniBuf_SafeAlloc-8                         	 3688681	       326.1 ns/op	     472 B/op	      15 allocs/op
-BenchmarkUnmarshal_Protobuf_ProtoWire_ZeroCopy-8               	 4430416	       270.5 ns/op	       0 B/op	       0 allocs/op
-BenchmarkUnmarshal_Protobuf_ProtoWire_SafeAlloc-8              	 2004727	       601.0 ns/op	     656 B/op	      21 allocs/op
-BenchmarkUnmarshal_Protobuf_Official-8                         	 1346373	       892.4 ns/op	     880 B/op	      24 allocs/op
-BenchmarkUnmarshal_Protobuf_Official_FreshAlloc-8              	 1249262	       948.2 ns/op	    1072 B/op	      25 allocs/op
-BenchmarkUnmarshal_FlatBuffers_ZeroCopy-8                      	 6117806	       196.5 ns/op	       0 B/op	       0 allocs/op
-BenchmarkUnmarshal_FlatBuffers_SafeAlloc-8                     	 3142755	       370.5 ns/op	     472 B/op	      15 allocs/op
-BenchmarkUnmarshal_CapnProto_ZeroCopy-8                        	 1602729	       751.5 ns/op	     240 B/op	       4 allocs/op
-BenchmarkUnmarshal_CapnProto_SafeAlloc-8                       	 1244919	       959.2 ns/op	     712 B/op	      19 allocs/op
-BenchmarkUnmarshal_Msgpack-8                                   	  479587	      2536 ns/op	    1024 B/op	      25 allocs/op
-BenchmarkUnmarshal_Msgpack_Reuse-8                             	  551592	      2186 ns/op	     352 B/op	      15 allocs/op
-BenchmarkUnmarshal_JSON-8                                      	  312780	      3858 ns/op	     600 B/op	      10 allocs/op
-BenchmarkUnmarshal_JSON_Reuse-8                                	  346950	      3453 ns/op	       0 B/op	       0 allocs/op
-BenchmarkUnmarshal_Avro-8                                      	 2114797	       567.8 ns/op	     636 B/op	       4 allocs/op
-BenchmarkUnmarshal_Avro_Reuse-8                                	 2918595	       408.1 ns/op	     211 B/op	       0 allocs/op
-BenchmarkLookup_LocationCity_OmniBuf_ZeroCopy-8                	14234374	        84.06 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLookup_LocationCity_OmniBuf_SafeAlloc-8               	13936074	        85.53 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLookup_LocationCity_FlatBuffers_ZeroCopy-8            	45321284	        26.37 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLookup_LocationCity_CapnProto_InPlace_ZeroCopy-8      	255635112	         4.717 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLookup_LocationCity_CapnProto_ZeroCopy-8              	 5555709	       217.1 ns/op	     240 B/op	       4 allocs/op
-BenchmarkLookup_LocationCity_Protobuf_WireScan_ZeroCopy-8      	13357208	        89.16 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLookup_LocationCity_Protobuf_Official_Unmarshal-8     	 1266448	       951.5 ns/op	    1072 B/op	      25 allocs/op
-BenchmarkLookup_LocationCity_Msgpack_SkipScan-8                	 2045976	       587.4 ns/op	     160 B/op	      14 allocs/op
-BenchmarkLookup_LocationCity_JSON_Unmarshal-8                  	  311284	      3793 ns/op	     600 B/op	      10 allocs/op
-BenchmarkLookup_LocationCity_Avro_SkipScan-8                   	 2566724	       476.0 ns/op	    1504 B/op	       4 allocs/op
-BenchmarkLookup_Neighbor2Router_OmniBuf_ZeroCopy-8             	13346148	        89.53 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLookup_Neighbor2Router_FlatBuffers_ZeroCopy-8         	36602290	        32.78 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLookup_Neighbor2Router_CapnProto_InPlace_ZeroCopy-8   	198103270	         6.239 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLookup_Neighbor2Router_CapnProto_ZeroCopy-8           	 4533928	       251.0 ns/op	     240 B/op	       4 allocs/op
-BenchmarkLookup_Neighbor2Router_Protobuf_WireScan_ZeroCopy-8   	10421950	       113.1 ns/op	       0 B/op	       0 allocs/op
-BenchmarkDecodeBlind_OmniBuf_Field0-8                          	  187782	      6243 ns/op	    7888 B/op	     152 allocs/op
-BenchmarkVarint_Decode_1B_OmniBuf_TZCNT-8                      	1000000000	         0.4198 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_1B_Protobuf_Protowire-8                 	937176014	         1.269 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_1B_VTProtobuf_Loop-8                    	1000000000	         0.7812 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_2B_OmniBuf_TZCNT-8                      	1000000000	         0.7821 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_2B_Protobuf_Protowire-8                 	953507884	         1.266 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_2B_VTProtobuf_Loop-8                    	956455695	         1.251 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_4B_OmniBuf_TZCNT-8                      	1000000000	         0.9450 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_4B_Protobuf_Protowire-8                 	665320161	         1.815 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_4B_VTProtobuf_Loop-8                    	545052672	         2.200 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_64b_OmniBuf_TZCNT-8                     	958378101	         1.250 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_64b_Protobuf_Protowire-8                	314105496	         3.796 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_64b_VTProtobuf_Loop-8                   	245604070	         4.884 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_16Mixed_OmniBuf_TZCNT-8                 	48518008	        24.39 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_16Mixed_Protobuf_Protowire-8            	31409946	        37.85 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Decode_16Mixed_VTProtobuf_InlinedLoop-8        	30570813	        39.21 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Encode_16Mixed_OmniBuf_TZCNT-8                 	32069876	        37.33 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Encode_16Mixed_Protobuf_Protowire-8            	20562762	        58.15 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Skip_16Mixed_OmniBuf_TZCNT-8                   	48098680	        24.49 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVarint_Skip_16Mixed_Protobuf_Protowire-8              	32354024	        37.43 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLargeNested_OmniBuf_Generated-8                       	 1986970	       613.8 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLargeNested_OmniBuf_StructTags-8                      	  687733	      1762 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLargeNested_Protobuf_Official-8                       	  698662	      1690 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLargeNested_VTProto-8                                 	 1768119	       646.0 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLargeNested_FlatBuffers-8                             	 1000000	      1129 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLargeNested_CapnProto-8                               	  147837	      7938 ns/op	   41104 B/op	       3 allocs/op
-BenchmarkLargeNested_Avro-8                                    	  171028	      6730 ns/op	   40987 B/op	       1 allocs/op
-BenchmarkLargeNested_Msgpack-8                                 	  100574	     12123 ns/op	   71463 B/op	       7 allocs/op
-BenchmarkLargeNested_JSON-8                                    	   36670	     32743 ns/op	   40976 B/op	       1 allocs/op
-BenchmarkEmbeddedSubMsgGrow_OmniBuf_OpaqueSplice-8             	 1389981	       866.3 ns/op	     112 B/op	       1 allocs/op
-BenchmarkEmbeddedSubMsgGrow_Protobuf_Official-8                	  182348	      6687 ns/op	    4576 B/op	      83 allocs/op
-BenchmarkEmbeddedSubMsgGrow_VTProto-8                          	  792128	      1650 ns/op	       0 B/op	       0 allocs/op
-BenchmarkEmbeddedSubMsgGrow_FlatBuffers-8                      	  403486	      3048 ns/op	       0 B/op	       0 allocs/op
-BenchmarkEmbeddedSubMsgGrow_CapnProto-8                        	  131188	      8853 ns/op	   24970 B/op	       7 allocs/op
-BenchmarkEmbeddedSubMsgGrow_Avro-8                             	  207691	      5864 ns/op	   22931 B/op	       2 allocs/op
-BenchmarkEmbeddedSubMsgGrow_Msgpack-8                          	   49741	     23899 ns/op	   72865 B/op	      50 allocs/op
-BenchmarkEmbeddedSubMsgGrow_JSON-8                             	   33147	     35939 ns/op	   24832 B/op	       1 allocs/op
-BenchmarkPlugin_Marshal_PBStruct_ReuseBuf-8                    	12927591	        93.19 ns/op	       0 B/op	       0 allocs/op
-BenchmarkPlugin_Unmarshal_PBStruct_ZeroCopyReuse-8             	12105372	        99.47 ns/op	       0 B/op	       0 allocs/op
-BenchmarkPlugin_Unmarshal_PBStruct_FreshAlloc-8                	 3277749	       362.8 ns/op	     792 B/op	      12 allocs/op
-BenchmarkPlugin_Opaque_UnmarshalAndRead2Fields-8               	 7026103	       170.5 ns/op	       0 B/op	       0 allocs/op
-BenchmarkPlugin_Opaque_UnmarshalAndReadALLFields-8             	  839346	      1392 ns/op	       0 B/op	       0 allocs/op
-BenchmarkProtobufOfficial_UnmarshalAndReadALLFields-8          	 1266051	       949.9 ns/op	    1072 B/op	      25 allocs/op
-BenchmarkPlugin_Opaque_ReadModifyWrite_Splice-8                	 5689430	       211.1 ns/op	       0 B/op	       0 allocs/op
-BenchmarkTable_Marshal_ExistingPBStruct_ReuseBuf-8             	 3254920	       372.5 ns/op	       0 B/op	       0 allocs/op
-BenchmarkTable_Marshal_ValueStruct_ReuseBuf-8                  	 3264266	       373.1 ns/op	       0 B/op	       0 allocs/op
-BenchmarkTable_Marshal_ValueStruct_SelfDescribing_ReuseBuf-8   	 3159705	       380.0 ns/op	       0 B/op	       0 allocs/op
-BenchmarkTable_Marshal_ValueStruct_FreshAlloc-8                	 2127036	       553.1 ns/op	     960 B/op	       2 allocs/op
-BenchmarkTable_Unmarshal_ExistingPBStruct_ZeroCopyReuse-8      	 3190315	       378.4 ns/op	       0 B/op	       0 allocs/op
-BenchmarkTable_Unmarshal_ExistingPBStruct_FreshAlloc-8         	 1551788	       776.2 ns/op	     992 B/op	      19 allocs/op
-BenchmarkTable_Unmarshal_ValueStruct_ZeroCopyReuse-8           	 3138754	       371.6 ns/op	       0 B/op	       0 allocs/op
-BenchmarkTable_Unmarshal_ValueStruct_SafeAlloc-8               	 1809400	       664.5 ns/op	     704 B/op	      17 allocs/op
-BenchmarkOpaque_UnmarshalAndRead2Fields-8                      	 7090562	       170.2 ns/op	       0 B/op	       0 allocs/op
-BenchmarkProtobufOfficial_UnmarshalAndRead2Fields-8            	 1254710	       949.5 ns/op	    1072 B/op	      25 allocs/op
-BenchmarkOpaque_ReadModifyWrite_Splice-8                       	 5698122	       210.8 ns/op	       0 B/op	       0 allocs/op
-BenchmarkProtobufOfficial_ReadModifyWrite-8                    	  716810	      1539 ns/op	    1072 B/op	      25 allocs/op
-BenchmarkProtobufProtoWire_ReadModifyWrite-8                   	 2557642	       469.3 ns/op	       0 B/op	       0 allocs/op
-BenchmarkFlatBuffers_ReadModifyWrite-8                         	 1557640	       763.2 ns/op	       0 B/op	       0 allocs/op
-BenchmarkCapnProto_ReadModifyWrite-8                           	  657132	      1857 ns/op	     960 B/op	       7 allocs/op
-BenchmarkAvro_ReadModifyWrite-8                                	 1420779	       845.9 ns/op	     532 B/op	       1 allocs/op
-BenchmarkMsgpack_ReadModifyWrite-8                             	  312818	      3894 ns/op	    2410 B/op	      22 allocs/op
-BenchmarkJSON_ReadModifyWrite-8                                	  229344	      5206 ns/op	     898 B/op	       1 allocs/op
-BenchmarkVTProto_MarshalToVT_ReuseBuf-8                        	 9370796	       128.3 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVTProto_MarshalToSizedBufferVT_ReuseBuf-8             	12103570	        99.61 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVTProto_MarshalVT_FreshAlloc-8                        	 6177775	       193.2 ns/op	     352 B/op	       1 allocs/op
-BenchmarkVTProto_UnmarshalVT_FreshAlloc-8                      	 2139520	       563.9 ns/op	     880 B/op	      24 allocs/op
-BenchmarkVTProto_UnmarshalVTUnsafe_FreshAlloc-8                	 3065229	       390.7 ns/op	     624 B/op	      12 allocs/op
-BenchmarkVTProto_UnmarshalVTUnsafe_PoolReuse-8                 	 5986610	       201.5 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVTProto_UnmarshalVTUnsafe_StructReuse-8               	 7585240	       158.7 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVTProto_UnmarshalAndRead2Fields_PoolReuse-8           	 5921518	       202.4 ns/op	       0 B/op	       0 allocs/op
-BenchmarkVTProto_ReadModifyWrite_PoolReuse-8                   	 3642025	       329.2 ns/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/small/encode_omnibuf_reuse-8  	15258447	        79.12 ns/op	       324.0 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/small/encode_vtprotobuf_reuse-8         	10890316	       116.7 ns/op	       312.0 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/small/decode_omnibuf_owned_fresh-8      	 3044041	       375.3 ns/op	     784 B/op	      12 allocs/op
-BenchmarkRepresentativeWorkloads/small/decode_omnibuf_table_owned_fresh-8         	 1495293	      1004 ns/op	     984 B/op	      19 allocs/op
-BenchmarkRepresentativeWorkloads/small/decode_vtprotobuf_owned_fresh-8            	 2129955	       560.1 ns/op	     872 B/op	      24 allocs/op
-BenchmarkRepresentativeWorkloads/sparse/encode_omnibuf_reuse-8                    	39934884	        29.14 ns/op	        74.00 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/sparse/encode_vtprotobuf_reuse-8                 	63247772	        18.76 ns/op	        21.00 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/sparse/decode_omnibuf_owned_fresh-8              	13725606	        85.85 ns/op	     128 B/op	       2 allocs/op
-BenchmarkRepresentativeWorkloads/sparse/decode_omnibuf_table_owned_fresh-8        	 4162794	       293.5 ns/op	     320 B/op	       3 allocs/op
-BenchmarkRepresentativeWorkloads/sparse/decode_vtprotobuf_owned_fresh-8           	13303522	        80.96 ns/op	     128 B/op	       2 allocs/op
-BenchmarkRepresentativeWorkloads/counter_29bit_boundary/encode_omnibuf_reuse-8    	13560930	        87.76 ns/op	       354.0 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/counter_29bit_boundary/encode_vtprotobuf_reuse-8 	 9979130	       121.6 ns/op	       332.0 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/counter_29bit_boundary/decode_omnibuf_owned_fresh-8         	 2936379	       410.7 ns/op	     784 B/op	      12 allocs/op
-BenchmarkRepresentativeWorkloads/counter_29bit_boundary/decode_omnibuf_table_owned_fresh-8   	 1455146	       804.2 ns/op	     984 B/op	      19 allocs/op
-BenchmarkRepresentativeWorkloads/counter_29bit_boundary/decode_vtprotobuf_owned_fresh-8      	 2125911	       562.3 ns/op	     872 B/op	      24 allocs/op
-BenchmarkRepresentativeWorkloads/timestamps/encode_omnibuf_reuse-8                           	12654812	        94.40 ns/op	       371.0 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/timestamps/encode_vtprotobuf_reuse-8                        	 9244250	       130.5 ns/op	       344.0 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/timestamps/decode_omnibuf_owned_fresh-8                     	 3168712	       373.5 ns/op	     792 B/op	      12 allocs/op
-BenchmarkRepresentativeWorkloads/timestamps/decode_omnibuf_table_owned_fresh-8               	 1509609	       795.5 ns/op	     992 B/op	      19 allocs/op
-BenchmarkRepresentativeWorkloads/timestamps/decode_vtprotobuf_owned_fresh-8                  	 2089425	       604.3 ns/op	     880 B/op	      24 allocs/op
-BenchmarkRepresentativeWorkloads/nested_over_16KiB/encode_omnibuf_reuse-8                    	 3387199	       351.7 ns/op	     20842 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/nested_over_16KiB/encode_vtprotobuf_reuse-8                 	 2908906	       428.8 ns/op	     20816 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/nested_over_16KiB/decode_omnibuf_owned_fresh-8              	  264348	      4576 ns/op	   21256 B/op	      14 allocs/op
-BenchmarkRepresentativeWorkloads/nested_over_16KiB/decode_omnibuf_table_owned_fresh-8        	  261727	      4622 ns/op	   21456 B/op	      19 allocs/op
-BenchmarkRepresentativeWorkloads/nested_over_16KiB/decode_vtprotobuf_owned_fresh-8           	  322122	      3786 ns/op	   21353 B/op	      24 allocs/op
-BenchmarkRepresentativeWorkloads/large_repeated/encode_omnibuf_reuse-8                       	   52056	     23141 ns/op	     63487 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/large_repeated/encode_vtprotobuf_reuse-8                    	   27142	     44443 ns/op	     47609 wire-B/op	       0 B/op	       0 allocs/op
-BenchmarkRepresentativeWorkloads/large_repeated/decode_omnibuf_owned_fresh-8                 	   57534	     20737 ns/op	   41728 B/op	      12 allocs/op
-BenchmarkRepresentativeWorkloads/large_repeated/decode_omnibuf_table_owned_fresh-8           	   50947	     23696 ns/op	   41928 B/op	      19 allocs/op
-BenchmarkRepresentativeWorkloads/large_repeated/decode_vtprotobuf_owned_fresh-8              	   20206	     59415 ns/op	   41832 B/op	      24 allocs/op
+BenchmarkMarshal_JSONv2-8                                      	  693511	      1720 ns/op	     896 B/op	       1 allocs/op
+BenchmarkUnmarshal_JSONv2_SafeAlloc-8                          	  386731	      3107 ns/op	     600 B/op	      10 allocs/op
+BenchmarkUnmarshal_JSONv2_Reuse-8                              	  433177	      2747 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLargeNested_JSONv2-8                                  	   38014	     31704 ns/op	   40978 B/op	       1 allocs/op
+BenchmarkJSONv2_ReadModifyWrite-8                              	  263302	      4590 ns/op	     898 B/op	       1 allocs/op
+BenchmarkEmbeddedSubMsgGrow_JSONv2-8                           	   35359	     33971 ns/op	   24784 B/op	       1 allocs/op
+BenchmarkMarshal_OmniBuf_Direct_ReuseBuf-8                     	12488643	        96.01 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMarshal_OmniBuf_ReuseBuf-8                            	 5429292	       221.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMarshal_OmniBuf_FreshAlloc-8                          	 3753057	       319.3 ns/op	     384 B/op	       1 allocs/op
+BenchmarkMarshal_OmniBuf_SelfDescribing_ReuseBuf-8             	 5311305	       227.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMarshal_Protobuf_ProtoWire_ReuseBuf-8                 	 6034089	       199.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMarshal_Protobuf_Official_MarshalAppend-8             	 2138299	       565.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMarshal_Protobuf_Official_FreshAlloc-8                	 1916119	       628.4 ns/op	     352 B/op	       1 allocs/op
+BenchmarkMarshal_FlatBuffers_ReuseBuilder-8                    	 2133687	       562.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMarshal_CapnProto-8                                   	 1000000	      1031 ns/op	     720 B/op	       3 allocs/op
+BenchmarkMarshal_Msgpack-8                                     	  752474	      1594 ns/op	    2056 B/op	       7 allocs/op
+BenchmarkMarshal_JSON-8                                        	  709083	      1846 ns/op	     896 B/op	       1 allocs/op
+BenchmarkMarshal_Avro-8                                        	 2842650	       421.4 ns/op	     320 B/op	       1 allocs/op
+BenchmarkUnmarshal_OmniBuf_ZeroCopy-8                          	10717926	       112.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnmarshal_OmniBuf_SafeAlloc-8                         	 3473712	       344.9 ns/op	     472 B/op	      15 allocs/op
+BenchmarkUnmarshal_Protobuf_ProtoWire_ZeroCopy-8               	 4362792	       274.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnmarshal_Protobuf_ProtoWire_SafeAlloc-8              	 1905892	       632.5 ns/op	     656 B/op	      21 allocs/op
+BenchmarkUnmarshal_Protobuf_Official-8                         	 1284640	       932.1 ns/op	     880 B/op	      24 allocs/op
+BenchmarkUnmarshal_Protobuf_Official_FreshAlloc-8              	 1215172	       981.6 ns/op	    1072 B/op	      25 allocs/op
+BenchmarkUnmarshal_FlatBuffers_ZeroCopy-8                      	 6084028	       197.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnmarshal_FlatBuffers_SafeAlloc-8                     	 3108091	       391.8 ns/op	     472 B/op	      15 allocs/op
+BenchmarkUnmarshal_CapnProto_ZeroCopy-8                        	 1536519	       785.5 ns/op	     240 B/op	       4 allocs/op
+BenchmarkUnmarshal_CapnProto_SafeAlloc-8                       	 1000000	      1029 ns/op	     712 B/op	      19 allocs/op
+BenchmarkUnmarshal_Msgpack-8                                   	  463723	      2562 ns/op	    1024 B/op	      25 allocs/op
+BenchmarkUnmarshal_Msgpack_Reuse-8                             	  540084	      2220 ns/op	     352 B/op	      15 allocs/op
+BenchmarkUnmarshal_JSON-8                                      	  305224	      3900 ns/op	     600 B/op	      10 allocs/op
+BenchmarkUnmarshal_JSON_Reuse-8                                	  345016	      3482 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnmarshal_Avro-8                                      	 2076618	       573.4 ns/op	     636 B/op	       4 allocs/op
+BenchmarkUnmarshal_Avro_Reuse-8                                	 2882235	       417.1 ns/op	     211 B/op	       0 allocs/op
+BenchmarkLookup_LocationCity_OmniBuf_ZeroCopy-8                	13866986	        85.99 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLookup_LocationCity_OmniBuf_SafeAlloc-8               	13754408	        88.08 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLookup_LocationCity_FlatBuffers_ZeroCopy-8            	44306534	        26.78 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLookup_LocationCity_CapnProto_InPlace_ZeroCopy-8      	251049920	         4.779 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLookup_LocationCity_CapnProto_ZeroCopy-8              	 5105284	       231.4 ns/op	     240 B/op	       4 allocs/op
+BenchmarkLookup_LocationCity_Protobuf_WireScan_ZeroCopy-8      	13320117	        90.65 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLookup_LocationCity_Protobuf_Official_Unmarshal-8     	 1202542	       980.1 ns/op	    1072 B/op	      25 allocs/op
+BenchmarkLookup_LocationCity_Msgpack_SkipScan-8                	 1987965	       605.2 ns/op	     160 B/op	      14 allocs/op
+BenchmarkLookup_LocationCity_JSON_Unmarshal-8                  	  306446	      3899 ns/op	     600 B/op	      10 allocs/op
+BenchmarkLookup_LocationCity_Avro_SkipScan-8                   	 2159304	       522.0 ns/op	    1504 B/op	       4 allocs/op
+BenchmarkLookup_Neighbor2Router_OmniBuf_ZeroCopy-8             	12941004	        92.31 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLookup_Neighbor2Router_FlatBuffers_ZeroCopy-8         	36017648	        33.38 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLookup_Neighbor2Router_CapnProto_InPlace_ZeroCopy-8   	194958626	         6.154 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLookup_Neighbor2Router_CapnProto_ZeroCopy-8           	 4765982	       249.6 ns/op	     240 B/op	       4 allocs/op
+BenchmarkLookup_Neighbor2Router_Protobuf_WireScan_ZeroCopy-8   	10379736	       115.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDecodeBlind_OmniBuf_Field0-8                          	  179144	      6513 ns/op	    7888 B/op	     152 allocs/op
+BenchmarkVarint_Decode_1B_OmniBuf_TZCNT-8                      	1000000000	         0.3580 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_1B_Protobuf_Protowire-8                 	940268156	         1.276 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_1B_VTProtobuf_Loop-8                    	1000000000	         0.7943 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_2B_OmniBuf_TZCNT-8                      	1000000000	         0.7934 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_2B_Protobuf_Protowire-8                 	940673242	         1.288 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_2B_VTProtobuf_Loop-8                    	941837300	         1.272 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_4B_OmniBuf_TZCNT-8                      	1000000000	         0.9555 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_4B_Protobuf_Protowire-8                 	654541138	         1.834 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_4B_VTProtobuf_Loop-8                    	533094032	         2.243 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_64b_OmniBuf_TZCNT-8                     	946987138	         1.268 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_64b_Protobuf_Protowire-8                	311803381	         3.859 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_64b_VTProtobuf_Loop-8                   	242082840	         4.964 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_16Mixed_OmniBuf_TZCNT-8                 	48958275	        24.66 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_16Mixed_Protobuf_Protowire-8            	31645881	        38.26 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Decode_16Mixed_VTProtobuf_InlinedLoop-8        	29942796	        39.82 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Encode_16Mixed_OmniBuf_TZCNT-8                 	31823343	        37.91 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Encode_16Mixed_Protobuf_Protowire-8            	20539444	        58.82 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Skip_16Mixed_OmniBuf_TZCNT-8                   	47953882	        24.63 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVarint_Skip_16Mixed_Protobuf_Protowire-8              	31833052	        38.03 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLargeNested_OmniBuf_Generated-8                       	 2054274	       586.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLargeNested_OmniBuf_StructTags-8                      	  689650	      1758 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLargeNested_Protobuf_Official-8                       	  696346	      1710 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLargeNested_VTProto-8                                 	 1926180	       676.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLargeNested_FlatBuffers-8                             	 1000000	      1082 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLargeNested_CapnProto-8                               	  152961	      7693 ns/op	   41104 B/op	       3 allocs/op
+BenchmarkLargeNested_Avro-8                                    	  180848	      6626 ns/op	   40984 B/op	       1 allocs/op
+BenchmarkLargeNested_Msgpack-8                                 	   99602	     11723 ns/op	   71463 B/op	       7 allocs/op
+BenchmarkLargeNested_JSON-8                                    	   35071	     32830 ns/op	   40981 B/op	       1 allocs/op
+BenchmarkEmbeddedSubMsgGrow_OmniBuf_OpaqueSplice-8             	 1327376	       860.3 ns/op	     112 B/op	       1 allocs/op
+BenchmarkEmbeddedSubMsgGrow_Protobuf_Official-8                	  174616	      6896 ns/op	    4576 B/op	      83 allocs/op
+BenchmarkEmbeddedSubMsgGrow_VTProto-8                          	  772477	      1569 ns/op	       0 B/op	       0 allocs/op
+BenchmarkEmbeddedSubMsgGrow_FlatBuffers-8                      	  403231	      2987 ns/op	       0 B/op	       0 allocs/op
+BenchmarkEmbeddedSubMsgGrow_CapnProto-8                        	  134906	      8806 ns/op	   24970 B/op	       7 allocs/op
+BenchmarkEmbeddedSubMsgGrow_Avro-8                             	  210738	      5853 ns/op	   22917 B/op	       2 allocs/op
+BenchmarkEmbeddedSubMsgGrow_Msgpack-8                          	   49560	     24091 ns/op	   72864 B/op	      50 allocs/op
+BenchmarkEmbeddedSubMsgGrow_JSON-8                             	   32072	     37242 ns/op	   24825 B/op	       1 allocs/op
+BenchmarkPlugin_Marshal_PBStruct_ReuseBuf-8                    	12720667	        94.91 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlugin_Unmarshal_PBStruct_ZeroCopyReuse-8             	11755500	       102.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlugin_Unmarshal_PBStruct_FreshAlloc-8                	 3099304	       401.6 ns/op	     792 B/op	      12 allocs/op
+BenchmarkPlugin_Opaque_UnmarshalAndRead2Fields-8               	 6893804	       174.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlugin_Opaque_UnmarshalAndReadALLFields-8             	  833292	      1425 ns/op	       0 B/op	       0 allocs/op
+BenchmarkProtobufOfficial_UnmarshalAndReadALLFields-8          	 1224068	       983.6 ns/op	    1072 B/op	      25 allocs/op
+BenchmarkPlugin_Opaque_ReadModifyWrite_Splice-8                	 5546440	       215.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTable_Marshal_ExistingPBStruct_ReuseBuf-8             	 3161184	       379.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTable_Marshal_ValueStruct_ReuseBuf-8                  	 3188212	       378.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTable_Marshal_ValueStruct_SelfDescribing_ReuseBuf-8   	 3071022	       390.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTable_Marshal_ValueStruct_FreshAlloc-8                	 2081193	       579.6 ns/op	     960 B/op	       2 allocs/op
+BenchmarkTable_Unmarshal_ExistingPBStruct_ZeroCopyReuse-8      	 3230412	       372.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTable_Unmarshal_ExistingPBStruct_FreshAlloc-8         	 1489137	       800.8 ns/op	     992 B/op	      19 allocs/op
+BenchmarkTable_Unmarshal_ValueStruct_ZeroCopyReuse-8           	 3272330	       367.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTable_Unmarshal_ValueStruct_SafeAlloc-8               	 1774797	       677.4 ns/op	     704 B/op	      17 allocs/op
+BenchmarkOpaque_UnmarshalAndRead2Fields-8                      	 6875322	       174.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkProtobufOfficial_UnmarshalAndRead2Fields-8            	 1000000	      1001 ns/op	    1072 B/op	      25 allocs/op
+BenchmarkOpaque_ReadModifyWrite_Splice-8                       	 5486910	       215.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkProtobufOfficial_ReadModifyWrite-8                    	  755187	      1605 ns/op	    1072 B/op	      25 allocs/op
+BenchmarkProtobufProtoWire_ReadModifyWrite-8                   	 2529152	       474.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkFlatBuffers_ReadModifyWrite-8                         	 1558572	       768.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCapnProto_ReadModifyWrite-8                           	  644842	      1896 ns/op	     960 B/op	       7 allocs/op
+BenchmarkAvro_ReadModifyWrite-8                                	 1258453	       867.6 ns/op	     532 B/op	       1 allocs/op
+BenchmarkMsgpack_ReadModifyWrite-8                             	  309883	      3930 ns/op	    2410 B/op	      22 allocs/op
+BenchmarkJSON_ReadModifyWrite-8                                	  227367	      5304 ns/op	     898 B/op	       1 allocs/op
+BenchmarkVTProto_MarshalToVT_ReuseBuf-8                        	 9180180	       139.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVTProto_MarshalToSizedBufferVT_ReuseBuf-8             	11653002	       105.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVTProto_MarshalVT_FreshAlloc-8                        	 4774302	       223.8 ns/op	     352 B/op	       1 allocs/op
+BenchmarkVTProto_UnmarshalVT_FreshAlloc-8                      	 1988118	       588.9 ns/op	     880 B/op	      24 allocs/op
+BenchmarkVTProto_UnmarshalVTUnsafe_FreshAlloc-8                	 2896683	       412.1 ns/op	     624 B/op	      12 allocs/op
+BenchmarkVTProto_UnmarshalVTUnsafe_PoolReuse-8                 	 5868584	       203.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVTProto_UnmarshalVTUnsafe_StructReuse-8               	 7423537	       161.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVTProto_UnmarshalAndRead2Fields_PoolReuse-8           	 5843078	       205.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVTProto_ReadModifyWrite_PoolReuse-8                   	 3560850	       336.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/small/encode_omnibuf_reuse-8  	15086818	        79.25 ns/op	       324.0 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/small/encode_vtprotobuf_reuse-8         	10828772	       111.3 ns/op	       312.0 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/small/decode_omnibuf_owned_fresh-8      	 3189738	       378.5 ns/op	     784 B/op	      12 allocs/op
+BenchmarkRepresentativeWorkloads/small/decode_omnibuf_table_owned_fresh-8         	 1527974	       788.9 ns/op	     984 B/op	      19 allocs/op
+BenchmarkRepresentativeWorkloads/small/decode_vtprotobuf_owned_fresh-8            	 2115102	       547.9 ns/op	     872 B/op	      24 allocs/op
+BenchmarkRepresentativeWorkloads/sparse/encode_omnibuf_reuse-8                    	42733964	        28.10 ns/op	        74.00 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/sparse/encode_vtprotobuf_reuse-8                 	63498920	        18.84 ns/op	        21.00 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/sparse/decode_omnibuf_owned_fresh-8              	13654964	        87.76 ns/op	     128 B/op	       2 allocs/op
+BenchmarkRepresentativeWorkloads/sparse/decode_omnibuf_table_owned_fresh-8        	 4267320	       281.3 ns/op	     320 B/op	       3 allocs/op
+BenchmarkRepresentativeWorkloads/sparse/decode_vtprotobuf_owned_fresh-8           	14720614	        80.69 ns/op	     128 B/op	       2 allocs/op
+BenchmarkRepresentativeWorkloads/counter_29bit_boundary/encode_omnibuf_reuse-8    	13548235	        88.40 ns/op	       354.0 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/counter_29bit_boundary/encode_vtprotobuf_reuse-8 	 9837980	       121.7 ns/op	       332.0 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/counter_29bit_boundary/decode_omnibuf_owned_fresh-8         	 3140776	       382.1 ns/op	     784 B/op	      12 allocs/op
+BenchmarkRepresentativeWorkloads/counter_29bit_boundary/decode_omnibuf_table_owned_fresh-8   	 1512205	       797.7 ns/op	     984 B/op	      19 allocs/op
+BenchmarkRepresentativeWorkloads/counter_29bit_boundary/decode_vtprotobuf_owned_fresh-8      	 2125423	       567.9 ns/op	     872 B/op	      24 allocs/op
+BenchmarkRepresentativeWorkloads/timestamps/encode_omnibuf_reuse-8                           	12578138	        98.86 ns/op	       371.0 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/timestamps/encode_vtprotobuf_reuse-8                        	 9073363	       132.6 ns/op	       344.0 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/timestamps/decode_omnibuf_owned_fresh-8                     	 3006007	       410.0 ns/op	     792 B/op	      12 allocs/op
+BenchmarkRepresentativeWorkloads/timestamps/decode_omnibuf_table_owned_fresh-8               	 1487364	       801.4 ns/op	     992 B/op	      19 allocs/op
+BenchmarkRepresentativeWorkloads/timestamps/decode_vtprotobuf_owned_fresh-8                  	 2070691	       582.5 ns/op	     880 B/op	      24 allocs/op
+BenchmarkRepresentativeWorkloads/nested_over_16KiB/encode_omnibuf_reuse-8                    	 3580764	       351.8 ns/op	     20842 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/nested_over_16KiB/encode_vtprotobuf_reuse-8                 	 2928126	       412.5 ns/op	     20816 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/nested_over_16KiB/decode_omnibuf_owned_fresh-8              	  262371	      4473 ns/op	   21256 B/op	      14 allocs/op
+BenchmarkRepresentativeWorkloads/nested_over_16KiB/decode_omnibuf_table_owned_fresh-8        	  258874	      4665 ns/op	   21456 B/op	      19 allocs/op
+BenchmarkRepresentativeWorkloads/nested_over_16KiB/decode_vtprotobuf_owned_fresh-8           	  311503	      3865 ns/op	   21353 B/op	      24 allocs/op
+BenchmarkRepresentativeWorkloads/large_repeated/encode_omnibuf_reuse-8                       	   51530	     23218 ns/op	     63487 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/large_repeated/encode_vtprotobuf_reuse-8                    	   26826	     45044 ns/op	     47609 wire-B/op	       0 B/op	       0 allocs/op
+BenchmarkRepresentativeWorkloads/large_repeated/decode_omnibuf_owned_fresh-8                 	   57303	     20996 ns/op	   41728 B/op	      12 allocs/op
+BenchmarkRepresentativeWorkloads/large_repeated/decode_omnibuf_table_owned_fresh-8           	   50216	     24031 ns/op	   41928 B/op	      19 allocs/op
+BenchmarkRepresentativeWorkloads/large_repeated/decode_vtprotobuf_owned_fresh-8              	   19795	     60250 ns/op	   41832 B/op	      24 allocs/op
 PASS
-ok  	github.com/omnibuf/omnibuf-go/benchmarks	222.842s
+ok  	github.com/omnibuf/omnibuf-go/benchmarks	219.657s
