@@ -14,16 +14,12 @@ import (
 	"github.com/omnibuf/omnibuf-go/wire"
 )
 
-// MinWireSizeOmniBuf returns a fast lower bound on the encoded OmniBuf byte size of Location.
+// MinWireSizeOmniBuf returns a fast inlineable lower bound on the variable-length encoded OmniBuf byte size of Location.
 func (x *Location) MinWireSizeOmniBuf(depth int) int {
 	if x == nil || depth > 8 {
 		return 0
 	}
-	total := 18
-	total += len(x.Region)
-	total += len(x.Datacenter)
-	total += len(x.City)
-	return total
+	return len(x.Region) + len(x.Datacenter) + len(x.City)
 }
 
 // MarshalOmniBufAppend encodes Location in a single forward pass using generated field tags.
@@ -32,7 +28,28 @@ func (x *Location) MarshalOmniBufAppend(dst []byte) []byte {
 	if maxNeed := 50 + len(x.Region) + len(x.Datacenter) + len(x.City); cap(dst)-pos >= maxNeed {
 		dst = dst[:pos+maxNeed]
 	} else {
-		need := 14 + wire.VarintSize(uint64(len(x.Region))) + len(x.Region) + wire.VarintSize(uint64(len(x.Datacenter))) + len(x.Datacenter) + wire.VarintSize(uint64(len(x.City))) + len(x.City) + wire.VarintSize(uint64(x.Rack))
+		need := 0
+		if l := len(x.Region); l > 0 {
+			need += 1 + wire.VarintSize(uint64(l)) + l
+		}
+		if l := len(x.Datacenter); l > 0 {
+			need += 1 + wire.VarintSize(uint64(l)) + l
+		}
+		if l := len(x.City); l > 0 {
+			need += 1 + wire.VarintSize(uint64(l)) + l
+		}
+		if x.Rack != 0 {
+			need += 1 + wire.VarintSize(uint64(x.Rack))
+		}
+		if math.Float32bits(x.Latitude) != 0 {
+			need += 5
+		}
+		if math.Float32bits(x.Longitude) != 0 {
+			need += 5
+		}
+		if need == 0 {
+			return dst
+		}
 		if cap(dst)-pos >= need {
 			dst = dst[:pos+need]
 		} else if pos == 0 {
@@ -43,23 +60,35 @@ func (x *Location) MarshalOmniBufAppend(dst []byte) []byte {
 			dst = next
 		}
 	}
-	dst[pos] = 0x35
-	pos = wire.PutVarintAt(dst, pos+1, uint64(len(x.Region)))
-	pos = wire.CopyStringAt(dst, pos, x.Region)
-	dst[pos] = 0x55
-	pos = wire.PutVarintAt(dst, pos+1, uint64(len(x.Datacenter)))
-	pos = wire.CopyStringAt(dst, pos, x.Datacenter)
-	dst[pos] = 0x75
-	pos = wire.PutVarintAt(dst, pos+1, uint64(len(x.City)))
-	pos = wire.CopyStringAt(dst, pos, x.City)
-	dst[pos] = 0x81
-	pos = wire.PutVarintAt(dst, pos+1, uint64(x.Rack))
-	tail := dst[pos : pos+10]
-	tail[0] = 0xb1
-	binary.LittleEndian.PutUint32(tail[1:], math.Float32bits(x.Latitude))
-	tail[5] = 0xd1
-	binary.LittleEndian.PutUint32(tail[6:], math.Float32bits(x.Longitude))
-	pos += 10
+	if l := len(x.Region); l > 0 {
+		dst[pos] = 0x35
+		pos = wire.PutVarintAt(dst, pos+1, uint64(l))
+		pos = wire.CopyStringAt(dst, pos, x.Region)
+	}
+	if l := len(x.Datacenter); l > 0 {
+		dst[pos] = 0x55
+		pos = wire.PutVarintAt(dst, pos+1, uint64(l))
+		pos = wire.CopyStringAt(dst, pos, x.Datacenter)
+	}
+	if l := len(x.City); l > 0 {
+		dst[pos] = 0x75
+		pos = wire.PutVarintAt(dst, pos+1, uint64(l))
+		pos = wire.CopyStringAt(dst, pos, x.City)
+	}
+	if x.Rack != 0 {
+		dst[pos] = 0x81
+		pos = wire.PutVarintAt(dst, pos+1, uint64(x.Rack))
+	}
+	if b_4 := math.Float32bits(x.Latitude); b_4 != 0 {
+		dst[pos] = 0xb1
+		binary.LittleEndian.PutUint32(dst[pos+1:], b_4)
+		pos += 5
+	}
+	if b_5 := math.Float32bits(x.Longitude); b_5 != 0 {
+		dst[pos] = 0xd1
+		binary.LittleEndian.PutUint32(dst[pos+1:], b_5)
+		pos += 5
+	}
 	return dst[:pos]
 }
 
@@ -146,68 +175,74 @@ func (x *Location) UnmarshalOmniBuf(data []byte, zeroCopy bool) error {
 }
 
 func (x *Location) unmarshalFlatFast(data []byte, zeroCopy bool) bool {
+	if len(data) == 0 {
+		_omnibufProtoState_Location.Reset(unsafe.Pointer(x), false)
+		x.Region = ""
+		x.Datacenter = ""
+		x.City = ""
+		x.Rack = 0
+		x.Latitude = 0
+		x.Longitude = 0
+		return true
+	}
+	var s_0 []byte
+	var s_1 []byte
+	var s_2 []byte
+	var f_3 uint32
+	var f_4 float32
+	var f_5 float32
 	b := data
-	if len(b) < 18 {
+	if len(b) >= 2 && b[0] == 0x35 {
+		sLen, sn := wire.DecodeVarint(b[1:])
+		if sn == 0 || sLen > uint64(len(b)-(1+sn)) {
+			return false
+		}
+		end := 1 + sn + int(sLen)
+		s_0 = b[1+sn : end]
+		b = b[end:]
+	}
+	if len(b) >= 2 && b[0] == 0x55 {
+		sLen, sn := wire.DecodeVarint(b[1:])
+		if sn == 0 || sLen > uint64(len(b)-(1+sn)) {
+			return false
+		}
+		end := 1 + sn + int(sLen)
+		s_1 = b[1+sn : end]
+		b = b[end:]
+	}
+	if len(b) >= 2 && b[0] == 0x75 {
+		sLen, sn := wire.DecodeVarint(b[1:])
+		if sn == 0 || sLen > uint64(len(b)-(1+sn)) {
+			return false
+		}
+		end := 1 + sn + int(sLen)
+		s_2 = b[1+sn : end]
+		b = b[end:]
+	}
+	if len(b) >= 2 && b[0] == 0x81 {
+		v, vn := wire.DecodeVarint(b[1:])
+		if vn == 0 {
+			return false
+		}
+		f_3 = uint32(v)
+		b = b[1+vn:]
+	}
+	if len(b) >= 5 && b[0] == 0xb1 {
+		f_4 = math.Float32frombits(binary.LittleEndian.Uint32(b[1:]))
+		b = b[5:]
+	}
+	if len(b) >= 5 && b[0] == 0xd1 {
+		f_5 = math.Float32frombits(binary.LittleEndian.Uint32(b[1:]))
+		b = b[5:]
+	}
+	if len(b) != 0 {
 		return false
 	}
-	if b[0] != 0x35 {
-		return false
-	}
-	b = b[1:]
-	sLen_0, sn_0 := wire.DecodeVarint(b)
-	if sn_0 == 0 || len(b)-sn_0 < 16 || sLen_0 > uint64(len(b)-sn_0-16) {
-		return false
-	}
-	end_0 := sn_0 + int(sLen_0)
-	s_0 := b[sn_0:end_0]
-	b = b[end_0:]
-	if b[0] != 0x55 {
-		return false
-	}
-	b = b[1:]
-	sLen_1, sn_1 := wire.DecodeVarint(b)
-	if sn_1 == 0 || len(b)-sn_1 < 14 || sLen_1 > uint64(len(b)-sn_1-14) {
-		return false
-	}
-	end_1 := sn_1 + int(sLen_1)
-	s_1 := b[sn_1:end_1]
-	b = b[end_1:]
-	if b[0] != 0x75 {
-		return false
-	}
-	b = b[1:]
-	sLen_2, sn_2 := wire.DecodeVarint(b)
-	if sn_2 == 0 || len(b)-sn_2 < 12 || sLen_2 > uint64(len(b)-sn_2-12) {
-		return false
-	}
-	end_2 := sn_2 + int(sLen_2)
-	s_2 := b[sn_2:end_2]
-	b = b[end_2:]
-	if b[0] != 0x81 {
-		return false
-	}
-	b = b[1:]
-	v_3, vn_3 := wire.DecodeVarint(b)
-	if vn_3 == 0 || len(b)-vn_3 < 10 {
-		return false
-	}
-	b = b[vn_3:]
-	if len(b) != 10 {
-		return false
-	}
-	if b[0] != 0xb1 {
-		return false
-	}
-	f_4 := math.Float32frombits(binary.LittleEndian.Uint32(b[1:]))
-	if b[5] != 0xd1 {
-		return false
-	}
-	f_5 := math.Float32frombits(binary.LittleEndian.Uint32(b[6:]))
 	if !wire.IsASCII(s_0) || !wire.IsASCII(s_1) || !wire.IsASCII(s_2) {
 		return false
 	}
 	_omnibufProtoState_Location.Reset(unsafe.Pointer(x), false)
-	x.Rack = uint32(v_3)
+	x.Rack = f_3
 	x.Latitude = f_4
 	x.Longitude = f_5
 	if zeroCopy {
@@ -438,25 +473,43 @@ func (x *OpaqueLocation) SetLongitude(v float32) { x.f_longitude = v; x.dirty |=
 func (x *OpaqueLocation) appendDirtyField(b []byte, fnum uint16) []byte {
 	switch fnum {
 	case 1:
+		if len(x.f_region) == 0 {
+			return b
+		}
 		b = append(b, 0x35)
 		b = wire.AppendVarint(b, uint64(len(x.f_region)))
 		return append(b, x.f_region...)
 	case 2:
+		if len(x.f_datacenter) == 0 {
+			return b
+		}
 		b = append(b, 0x55)
 		b = wire.AppendVarint(b, uint64(len(x.f_datacenter)))
 		return append(b, x.f_datacenter...)
 	case 3:
+		if len(x.f_city) == 0 {
+			return b
+		}
 		b = append(b, 0x75)
 		b = wire.AppendVarint(b, uint64(len(x.f_city)))
 		return append(b, x.f_city...)
 	case 4:
+		if x.f_rack == 0 {
+			return b
+		}
 		b = append(b, 0x81)
 		return wire.AppendVarint(b, uint64(x.f_rack))
 	case 5:
+		if math.Float32bits(x.f_latitude) == 0 {
+			return b
+		}
 		b = append(b, 0xb1)
 		v := math.Float32bits(x.f_latitude)
 		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
 	case 6:
+		if math.Float32bits(x.f_longitude) == 0 {
+			return b
+		}
 		b = append(b, 0xd1)
 		v := math.Float32bits(x.f_longitude)
 		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
@@ -504,14 +557,12 @@ func (x *OpaqueLocation) Marshal() ([]byte, error) {
 	return x.TryMarshalAppend(nil)
 }
 
-// MinWireSizeOmniBuf returns a fast lower bound on the encoded OmniBuf byte size of Neighbor.
+// MinWireSizeOmniBuf returns a fast inlineable lower bound on the variable-length encoded OmniBuf byte size of Neighbor.
 func (x *Neighbor) MinWireSizeOmniBuf(depth int) int {
 	if x == nil || depth > 8 {
 		return 0
 	}
-	total := 7
-	total += len(x.Router)
-	return total
+	return len(x.Router)
 }
 
 // MarshalOmniBufAppend encodes Neighbor in a single forward pass using generated field tags.
@@ -520,7 +571,22 @@ func (x *Neighbor) MarshalOmniBufAppend(dst []byte) []byte {
 	if maxNeed := 31 + len(x.Router); cap(dst)-pos >= maxNeed {
 		dst = dst[:pos+maxNeed]
 	} else {
-		need := 4 + wire.VarintSize(uint64(x.PeerAsn)) + wire.VarintSize(uint64(len(x.Router))) + len(x.Router) + wire.VarintSize(uint64(x.LatencyUs))
+		need := 0
+		if x.PeerAsn != 0 {
+			need += 1 + wire.VarintSize(uint64(x.PeerAsn))
+		}
+		if l := len(x.Router); l > 0 {
+			need += 1 + wire.VarintSize(uint64(l)) + l
+		}
+		if x.LatencyUs != 0 {
+			need += 1 + wire.VarintSize(uint64(x.LatencyUs))
+		}
+		if x.Established {
+			need += 1
+		}
+		if need == 0 {
+			return dst
+		}
 		if cap(dst)-pos >= need {
 			dst = dst[:pos+need]
 		} else if pos == 0 {
@@ -531,20 +597,23 @@ func (x *Neighbor) MarshalOmniBufAppend(dst []byte) []byte {
 			dst = next
 		}
 	}
-	dst[pos] = 0x21
-	pos = wire.PutVarintAt(dst, pos+1, uint64(x.PeerAsn))
-	dst[pos] = 0x55
-	pos = wire.PutVarintAt(dst, pos+1, uint64(len(x.Router)))
-	pos = wire.CopyStringAt(dst, pos, x.Router)
-	dst[pos] = 0x61
-	pos = wire.PutVarintAt(dst, pos+1, uint64(x.LatencyUs))
-	tail := dst[pos : pos+1]
-	sp_3 := byte(0x85)
-	if x.Established {
-		sp_3 = 0x87
+	if x.PeerAsn != 0 {
+		dst[pos] = 0x21
+		pos = wire.PutVarintAt(dst, pos+1, uint64(x.PeerAsn))
 	}
-	tail[0] = sp_3
-	pos += 1
+	if l := len(x.Router); l > 0 {
+		dst[pos] = 0x55
+		pos = wire.PutVarintAt(dst, pos+1, uint64(l))
+		pos = wire.CopyStringAt(dst, pos, x.Router)
+	}
+	if x.LatencyUs != 0 {
+		dst[pos] = 0x61
+		pos = wire.PutVarintAt(dst, pos+1, uint64(x.LatencyUs))
+	}
+	if x.Established {
+		dst[pos] = 0x87
+		pos += 1
+	}
 	return dst[:pos]
 }
 
@@ -619,52 +688,57 @@ func (x *Neighbor) UnmarshalOmniBuf(data []byte, zeroCopy bool) error {
 }
 
 func (x *Neighbor) unmarshalFlatFast(data []byte, zeroCopy bool) bool {
+	if len(data) == 0 {
+		_omnibufProtoState_Neighbor.Reset(unsafe.Pointer(x), false)
+		x.PeerAsn = 0
+		x.Router = ""
+		x.LatencyUs = 0
+		x.Established = false
+		return true
+	}
+	var f_0 uint32
+	var s_1 []byte
+	var f_2 uint32
+	var f_3 bool
 	b := data
-	if len(b) < 7 {
+	if len(b) >= 2 && b[0] == 0x21 {
+		v, vn := wire.DecodeVarint(b[1:])
+		if vn == 0 {
+			return false
+		}
+		f_0 = uint32(v)
+		b = b[1+vn:]
+	}
+	if len(b) >= 2 && b[0] == 0x55 {
+		sLen, sn := wire.DecodeVarint(b[1:])
+		if sn == 0 || sLen > uint64(len(b)-(1+sn)) {
+			return false
+		}
+		end := 1 + sn + int(sLen)
+		s_1 = b[1+sn : end]
+		b = b[end:]
+	}
+	if len(b) >= 2 && b[0] == 0x61 {
+		v, vn := wire.DecodeVarint(b[1:])
+		if vn == 0 {
+			return false
+		}
+		f_2 = uint32(v)
+		b = b[1+vn:]
+	}
+	if len(b) >= 1 && (b[0]&^2) == 0x85 {
+		f_3 = (b[0] & 2) != 0
+		b = b[1:]
+	}
+	if len(b) != 0 {
 		return false
 	}
-	if b[0] != 0x21 {
-		return false
-	}
-	b = b[1:]
-	v_0, vn_0 := wire.DecodeVarint(b)
-	if vn_0 == 0 || len(b)-vn_0 < 5 {
-		return false
-	}
-	b = b[vn_0:]
-	if b[0] != 0x55 {
-		return false
-	}
-	b = b[1:]
-	sLen_1, sn_1 := wire.DecodeVarint(b)
-	if sn_1 == 0 || len(b)-sn_1 < 3 || sLen_1 > uint64(len(b)-sn_1-3) {
-		return false
-	}
-	end_1 := sn_1 + int(sLen_1)
-	s_1 := b[sn_1:end_1]
-	b = b[end_1:]
-	if b[0] != 0x61 {
-		return false
-	}
-	b = b[1:]
-	v_2, vn_2 := wire.DecodeVarint(b)
-	if vn_2 == 0 || len(b)-vn_2 < 1 {
-		return false
-	}
-	b = b[vn_2:]
-	if len(b) != 1 {
-		return false
-	}
-	if (b[0] &^ 2) != 0x85 {
-		return false
-	}
-	f_3 := (b[0] & 2) != 0
 	if !wire.IsASCII(s_1) {
 		return false
 	}
 	_omnibufProtoState_Neighbor.Reset(unsafe.Pointer(x), false)
-	x.PeerAsn = uint32(v_0)
-	x.LatencyUs = uint32(v_2)
+	x.PeerAsn = f_0
+	x.LatencyUs = f_2
 	x.Established = f_3
 	x.Router = wire.DecodeStr(s_1, zeroCopy)
 	return true
@@ -814,20 +888,29 @@ func (x *OpaqueNeighbor) SetEstablished(v bool) { x.f_established = v; x.dirty |
 func (x *OpaqueNeighbor) appendDirtyField(b []byte, fnum uint16) []byte {
 	switch fnum {
 	case 1:
+		if x.f_peer_asn == 0 {
+			return b
+		}
 		b = append(b, 0x21)
 		return wire.AppendVarint(b, uint64(x.f_peer_asn))
 	case 2:
+		if len(x.f_router) == 0 {
+			return b
+		}
 		b = append(b, 0x55)
 		b = wire.AppendVarint(b, uint64(len(x.f_router)))
 		return append(b, x.f_router...)
 	case 3:
+		if x.f_latency_us == 0 {
+			return b
+		}
 		b = append(b, 0x61)
 		return wire.AppendVarint(b, uint64(x.f_latency_us))
 	case 4:
-		if x.f_established {
-			return wire.AppendVarint(b, 67)
+		if !x.f_established {
+			return b
 		}
-		return wire.AppendVarint(b, 66)
+		return wire.AppendVarint(b, 67)
 	}
 	return b
 }
@@ -866,28 +949,20 @@ func (x *OpaqueNeighbor) Marshal() ([]byte, error) {
 	return x.TryMarshalAppend(nil)
 }
 
-// MinWireSizeOmniBuf returns a fast lower bound on the encoded OmniBuf byte size of PeerUpdate.
+// MinWireSizeOmniBuf returns a fast inlineable lower bound on the variable-length encoded OmniBuf byte size of PeerUpdate.
 func (x *PeerUpdate) MinWireSizeOmniBuf(depth int) int {
 	if x == nil || depth > 8 {
 		return 0
 	}
-	total := 20
-	total += len(x.RouterId)
-	if len(x.Tags) > 0 {
-		total += 4
-		for _, s := range x.Tags {
-			total += 1 + len(s)
-		}
+	total := len(x.RouterId) + len(x.Prefixes)
+	for _, s := range x.Tags {
+		total += 1 + len(s)
 	}
-	total += 3 + len(x.Prefixes)
 	if x.Location != nil {
-		total += 3 + x.Location.MinWireSizeOmniBuf(depth+1)
+		total += 2 + x.Location.MinWireSizeOmniBuf(depth+1)
 	}
-	if len(x.Neighbors) > 0 {
-		total += 4
-		for _, elem := range x.Neighbors {
-			total += 2 + elem.MinWireSizeOmniBuf(depth+1)
-		}
+	for _, elem := range x.Neighbors {
+		total += 2 + elem.MinWireSizeOmniBuf(depth+1)
 	}
 	return total
 }
@@ -896,61 +971,72 @@ func (x *PeerUpdate) MinWireSizeOmniBuf(depth int) int {
 func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 	if dst == nil {
 		minSize := x.MinWireSizeOmniBuf(0)
-		dst = make([]byte, 0, max(64, minSize+minSize/4))
+		dst = make([]byte, 0, max(32, minSize+minSize/4+16))
 	}
-	dst = append(dst, 0x21)
-	dst = wire.AppendVarint(dst, uint64(x.Asn))
-	dst = append(dst, 0x55)
-	dst = wire.AppendVarint(dst, uint64(len(x.RouterId)))
-	dst = append(dst, x.RouterId...)
+	if x.Asn != 0 {
+		dst = append(dst, 0x21)
+		dst = wire.AppendVarint(dst, uint64(x.Asn))
+	}
+	if len(x.RouterId) > 0 {
+		dst = append(dst, 0x55)
+		dst = wire.AppendVarint(dst, uint64(len(x.RouterId)))
+		dst = append(dst, x.RouterId...)
+	}
 	if x.Active {
 		dst = append(dst, 0x67)
-	} else {
-		dst = append(dst, 0x65)
 	}
-	dst = append(dst, 0x81)
-	dst = wire.AppendVarint(dst, x.UptimeSec)
-	dst = append(dst, 0xa3)
-	dst = wire.AppendVarint(dst, wire.EncodeZigZag(int64(x.RssiDbm)))
-	dst = append(dst, 0xd3)
-	b_5 := math.Float64bits(x.CpuLoad)
-	dst = append(dst, byte(b_5), byte(b_5>>8), byte(b_5>>16), byte(b_5>>24), byte(b_5>>32), byte(b_5>>40), byte(b_5>>48), byte(b_5>>56))
-	dst = append(dst, 0xfb)
-	arrMin_6 := 2
-	for _, s := range x.Tags {
-		arrMin_6 += 1 + len(s)
+	if x.UptimeSec != 0 {
+		dst = append(dst, 0x81)
+		dst = wire.AppendVarint(dst, x.UptimeSec)
 	}
-	lenPos_6 := len(dst)
-	if arrMin_6 > wire.Max2BContainerLen {
-		dst = append(dst, 0, 0, 0, 0, wire.WireString)
-	} else {
-		dst = append(dst, 0, 0, wire.WireString)
+	if x.RssiDbm != 0 {
+		dst = append(dst, 0xa3)
+		dst = wire.AppendVarint(dst, wire.EncodeZigZag(int64(x.RssiDbm)))
 	}
-	dst = wire.AppendVarint(dst, uint64(len(x.Tags)))
-	for _, s := range x.Tags {
-		dst = wire.AppendVarint(dst, uint64(len(s)))
-		dst = append(dst, s...)
+	if b_5 := math.Float64bits(x.CpuLoad); b_5 != 0 {
+		dst = append(dst, 0xd3)
+		dst = append(dst, byte(b_5), byte(b_5>>8), byte(b_5>>16), byte(b_5>>24), byte(b_5>>32), byte(b_5>>40), byte(b_5>>48), byte(b_5>>56))
 	}
-	if arrMin_6 > wire.Max2BContainerLen {
-		dst = wire.BackpatchContainerLen4(dst, lenPos_6)
-	} else {
-		if d := len(dst) - lenPos_6; d <= 16385 {
-			binary.LittleEndian.PutUint16(dst[lenPos_6:], uint16(d<<2-6))
+	if len(x.Tags) > 0 {
+		dst = append(dst, 0xfb)
+		arrMin_6 := 2
+		for _, s := range x.Tags {
+			arrMin_6 += 1 + len(s)
+		}
+		lenPos_6 := len(dst)
+		if arrMin_6 > wire.Max2BContainerLen {
+			dst = append(dst, 0, 0, 0, 0, wire.WireString)
 		} else {
-			dst = wire.BackpatchContainerLen(dst, lenPos_6)
+			dst = append(dst, 0, 0, wire.WireString)
+		}
+		dst = wire.AppendVarint(dst, uint64(len(x.Tags)))
+		for _, s := range x.Tags {
+			dst = wire.AppendVarint(dst, uint64(len(s)))
+			dst = append(dst, s...)
+		}
+		if arrMin_6 > wire.Max2BContainerLen {
+			dst = wire.BackpatchContainerLen4(dst, lenPos_6)
+		} else {
+			if d := len(dst) - lenPos_6; d <= 16385 {
+				binary.LittleEndian.PutUint16(dst[lenPos_6:], uint16(d<<2-6))
+			} else {
+				dst = wire.BackpatchContainerLen(dst, lenPos_6)
+			}
 		}
 	}
-	dst = append(dst, 0x36, 0x02)
-	lenPos_7 := len(dst)
-	dst = append(dst, 0, 0, wire.WireUint)
-	dst = wire.AppendVarint(dst, uint64(len(x.Prefixes)))
-	for _, v := range x.Prefixes {
-		dst = wire.AppendVarint(dst, uint64(v))
-	}
-	if d := len(dst) - lenPos_7; d <= 16385 {
-		binary.LittleEndian.PutUint16(dst[lenPos_7:], uint16(d<<2-6))
-	} else {
-		dst = wire.BackpatchContainerLen(dst, lenPos_7)
+	if len(x.Prefixes) > 0 {
+		dst = append(dst, 0x36, 0x02)
+		lenPos_7 := len(dst)
+		dst = append(dst, 0, 0, wire.WireUint)
+		dst = wire.AppendVarint(dst, uint64(len(x.Prefixes)))
+		for _, v := range x.Prefixes {
+			dst = wire.AppendVarint(dst, uint64(v))
+		}
+		if d := len(dst) - lenPos_7; d <= 16385 {
+			binary.LittleEndian.PutUint16(dst[lenPos_7:], uint16(d<<2-6))
+		} else {
+			dst = wire.BackpatchContainerLen(dst, lenPos_7)
+		}
 	}
 	if x.Location != nil {
 		dst = append(dst, 0x72, 0x02)
@@ -962,54 +1048,77 @@ func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 		} else {
 			dst = append(dst, 0, 0)
 			dst = x.Location.MarshalOmniBufAppend(dst)
-			if d := len(dst) - lenPos_8; d <= 16385 {
+			if d := len(dst) - lenPos_8; d == 2 {
+				dst[lenPos_8] = 0x01
+				dst = dst[:lenPos_8+1]
+			} else if d <= 16385 {
 				binary.LittleEndian.PutUint16(dst[lenPos_8:], uint16(d<<2-6))
 			} else {
 				dst = wire.BackpatchContainerLen(dst, lenPos_8)
 			}
 		}
 	}
-	dst = append(dst, 0xb6, 0x02)
-	arrMin_9 := 2
-	for _, elem := range x.Neighbors {
-		arrMin_9 += 2 + elem.MinWireSizeOmniBuf(0)
-	}
-	lenPos_9 := len(dst)
-	if arrMin_9 > wire.Max2BContainerLen {
-		dst = append(dst, 0, 0, 0, 0, wire.WireSubMsg)
-	} else {
-		dst = append(dst, 0, 0, wire.WireSubMsg)
-	}
-	dst = wire.AppendVarint(dst, uint64(len(x.Neighbors)))
-	for _, elem := range x.Neighbors {
-		eLenPos := len(dst)
-		if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {
-			dst = append(dst, 0, 0, 0, 0)
-			dst = elem.MarshalOmniBufAppend(dst)
-			dst = wire.BackpatchContainerLen4(dst, eLenPos)
-		} else {
-			dst = append(dst, 0, 0)
-			if elem != nil {
-				dst = elem.MarshalOmniBufAppend(dst)
+	if len(x.Neighbors) > 0 {
+		dst = append(dst, 0xb6, 0x02)
+		arrMin_9 := 2
+		for _, elem := range x.Neighbors {
+			arrMin_9 += 2 + elem.MinWireSizeOmniBuf(0)
+		}
+		lenPos_9 := len(dst)
+		if arrMin_9 > wire.Max2BContainerLen {
+			dst = append(dst, 0, 0, 0, 0, wire.WireSubMsg)
+			dst = wire.AppendVarint(dst, uint64(len(x.Neighbors)))
+			for _, elem := range x.Neighbors {
+				eLenPos := len(dst)
+				if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {
+					dst = append(dst, 0, 0, 0, 0)
+					dst = elem.MarshalOmniBufAppend(dst)
+					dst = wire.BackpatchContainerLen4(dst, eLenPos)
+				} else {
+					dst = append(dst, 0, 0)
+					if elem != nil {
+						dst = elem.MarshalOmniBufAppend(dst)
+					}
+					if d := len(dst) - eLenPos; d == 2 {
+						dst[eLenPos] = 0x01
+						dst = dst[:eLenPos+1]
+					} else if d <= 16385 {
+						binary.LittleEndian.PutUint16(dst[eLenPos:], uint16(d<<2-6))
+					} else {
+						dst = wire.BackpatchContainerLen(dst, eLenPos)
+					}
+				}
 			}
-			if d := len(dst) - eLenPos; d <= 16385 {
-				binary.LittleEndian.PutUint16(dst[eLenPos:], uint16(d<<2-6))
+			dst = wire.BackpatchContainerLen4(dst, lenPos_9)
+		} else {
+			dst = append(dst, 0, 0, wire.WireSubMsg)
+			dst = wire.AppendVarint(dst, uint64(len(x.Neighbors)))
+			for _, elem := range x.Neighbors {
+				eLenPos := len(dst)
+				dst = append(dst, 0, 0)
+				if elem != nil {
+					dst = elem.MarshalOmniBufAppend(dst)
+				}
+				if d := len(dst) - eLenPos; d == 2 {
+					dst[eLenPos] = 0x01
+					dst = dst[:eLenPos+1]
+				} else if d <= 16385 {
+					binary.LittleEndian.PutUint16(dst[eLenPos:], uint16(d<<2-6))
+				} else {
+					dst = wire.BackpatchContainerLen(dst, eLenPos)
+				}
+			}
+			if d := len(dst) - lenPos_9; d <= 16385 {
+				binary.LittleEndian.PutUint16(dst[lenPos_9:], uint16(d<<2-6))
 			} else {
-				dst = wire.BackpatchContainerLen(dst, eLenPos)
+				dst = wire.BackpatchContainerLen(dst, lenPos_9)
 			}
 		}
 	}
-	if arrMin_9 > wire.Max2BContainerLen {
-		dst = wire.BackpatchContainerLen4(dst, lenPos_9)
-	} else {
-		if d := len(dst) - lenPos_9; d <= 16385 {
-			binary.LittleEndian.PutUint16(dst[lenPos_9:], uint16(d<<2-6))
-		} else {
-			dst = wire.BackpatchContainerLen(dst, lenPos_9)
-		}
+	if x.Sequence != 0 {
+		dst = append(dst, 0xc2, 0x02)
+		dst = wire.AppendVarint(dst, x.Sequence)
 	}
-	dst = append(dst, 0xc2, 0x02)
-	dst = wire.AppendVarint(dst, x.Sequence)
 	return dst
 }
 
@@ -1117,148 +1226,187 @@ func (x *PeerUpdate) UnmarshalOmniBuf(data []byte, zeroCopy bool) error {
 	if x == nil {
 		return fmt.Errorf("omnibuf: Unmarshal requires non-nil pointer")
 	}
+	var f_0 uint32
+	var s_1 []byte
+	var f_2 bool
+	var f_3 uint64
+	var f_4 int32
+	var f_5 float64
+	var body_6 []byte
+	var cu_6 uint64
+	var cn_6 int
+	var has_6 bool
+	var body_7 []byte
+	var cu_7 uint64
+	var cn_7 int
+	var has_7 bool
+	var sub_8 []byte
+	var has_8 bool
+	var body_9 []byte
+	var cu_9 uint64
+	var cn_9 int
+	var has_9 bool
+	var f_10 uint64
 	b := data
-	if len(b) < 38 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) == 0 {
+		goto commit
 	}
-	if b[0] != 0x21 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 2 && b[0] == 0x21 {
+		v, vn := wire.DecodeVarint(b[1:])
+		if vn == 0 {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		f_0 = uint32(v)
+		b = b[1+vn:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	b = b[1:]
-	v_0, vn_0 := wire.DecodeVarint(b)
-	if vn_0 == 0 || len(b)-vn_0 < 36 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 2 && b[0] == 0x55 {
+		sLen, sn := wire.DecodeVarint(b[1:])
+		if sn == 0 || sLen > uint64(len(b)-(1+sn)) {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		end := 1 + sn + int(sLen)
+		s_1 = b[1+sn : end]
+		b = b[end:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	b = b[vn_0:]
-	if b[0] != 0x55 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 1 && (b[0]&^2) == 0x65 {
+		f_2 = (b[0] & 2) != 0
+		b = b[1:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	b = b[1:]
-	sLen_1, sn_1 := wire.DecodeVarint(b)
-	if sn_1 == 0 || len(b)-sn_1 < 34 || sLen_1 > uint64(len(b)-sn_1-34) {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 2 && b[0] == 0x81 {
+		v, vn := wire.DecodeVarint(b[1:])
+		if vn == 0 {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		f_3 = v
+		b = b[1+vn:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	end_1 := sn_1 + int(sLen_1)
-	s_1 := b[sn_1:end_1]
-	b = b[end_1:]
-	if (b[0] &^ 2) != 0x65 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 2 && b[0] == 0xa3 {
+		v, vn := wire.DecodeVarint(b[1:])
+		if vn == 0 {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		f_4 = int32(wire.DecodeZigZag(v))
+		b = b[1+vn:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	f_2 := (b[0] & 2) != 0
-	b = b[1:]
-	if b[0] != 0x81 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 9 && b[0] == 0xd3 {
+		f_5 = math.Float64frombits(binary.LittleEndian.Uint64(b[1:]))
+		b = b[9:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	b = b[1:]
-	v_3, vn_3 := wire.DecodeVarint(b)
-	if vn_3 == 0 || len(b)-vn_3 < 31 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 4 && b[0] == 0xfb {
+		aLen, an := wire.DecodeVarint(b[1:])
+		if an == 0 || aLen > uint64(len(b)-(1+an)) {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		end := 1 + an + int(aLen)
+		body := b[1+an : end]
+		if len(body) < 2 || body[0] != wire.WireString {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		cu, cn := wire.DecodeVarint(body[1:])
+		if cn == 0 || cu > uint64(len(body)-(1+cn)) {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		body_6, cu_6, cn_6, has_6 = body, cu, cn, true
+		b = b[end:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	b = b[vn_3:]
-	if b[0] != 0xa3 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 5 && b[0] == 0x36 && b[1] == 0x02 {
+		aLen, an := wire.DecodeVarint(b[2:])
+		if an == 0 || aLen > uint64(len(b)-(2+an)) {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		end := 2 + an + int(aLen)
+		body := b[2+an : end]
+		if len(body) < 2 || body[0] != wire.WireUint {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		cu, cn := wire.DecodeVarint(body[1:])
+		if cn == 0 || cu > uint64(len(body)-(1+cn)) {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		body_7, cu_7, cn_7, has_7 = body, cu, cn, true
+		b = b[end:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	b = b[1:]
-	v_4, vn_4 := wire.DecodeVarint(b)
-	if vn_4 == 0 || len(b)-vn_4 < 29 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 3 && b[0] == 0x72 && b[1] == 0x02 {
+		subLen, sn := wire.DecodeVarint(b[2:])
+		if sn == 0 || subLen > uint64(len(b)-(2+sn)) {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		end := 2 + sn + int(subLen)
+		sub_8, has_8 = b[2+sn:end], true
+		b = b[end:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	b = b[vn_4:]
-	if b[0] != 0xd3 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 5 && b[0] == 0xb6 && b[1] == 0x02 {
+		aLen, an := wire.DecodeVarint(b[2:])
+		if an == 0 || aLen > uint64(len(b)-(2+an)) {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		end := 2 + an + int(aLen)
+		body := b[2+an : end]
+		if len(body) < 2 || body[0] != wire.WireSubMsg {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		cu, cn := wire.DecodeVarint(body[1:])
+		if cn == 0 || cu > uint64(len(body)-(1+cn)) {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		body_9, cu_9, cn_9, has_9 = body, cu, cn, true
+		b = b[end:]
+		if len(b) == 0 {
+			goto done
+		}
 	}
-	b = b[1:]
-	f_5 := math.Float64frombits(binary.LittleEndian.Uint64(b))
-	b = b[8:]
-	if b[0] != 0xfb {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
+	if len(b) >= 3 && b[0] == 0xc2 && b[1] == 0x02 {
+		v, vn := wire.DecodeVarint(b[2:])
+		if vn == 0 {
+			return x.decodeOmniBuf(data, zeroCopy, 0, false)
+		}
+		f_10 = v
+		b = b[2+vn:]
 	}
-	b = b[1:]
-	aLen_6, an_6 := wire.DecodeVarint(b)
-	if an_6 == 0 || len(b)-an_6 < 16 || aLen_6 > uint64(len(b)-an_6-16) {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	end_6 := an_6 + int(aLen_6)
-	body_6 := b[an_6:end_6]
-	b = b[end_6:]
-	if len(body_6) < 2 || body_6[0] != wire.WireString {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	cu_6, cn_6 := wire.DecodeVarint(body_6[1:])
-	if cn_6 == 0 || cu_6 > uint64(len(body_6)-(1+cn_6)) {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	if b[0] != 0x36 || b[1] != 0x02 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	b = b[2:]
-	aLen_7, an_7 := wire.DecodeVarint(b)
-	if an_7 == 0 || len(b)-an_7 < 11 || aLen_7 > uint64(len(b)-an_7-11) {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	end_7 := an_7 + int(aLen_7)
-	body_7 := b[an_7:end_7]
-	b = b[end_7:]
-	if len(body_7) < 2 || body_7[0] != wire.WireUint {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	cu_7, cn_7 := wire.DecodeVarint(body_7[1:])
-	if cn_7 == 0 || cu_7 > uint64(len(body_7)-(1+cn_7)) {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	if b[0] != 0x72 || b[1] != 0x02 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	b = b[2:]
-	subLen_8, sn_8 := wire.DecodeVarint(b)
-	if sn_8 == 0 || len(b)-sn_8 < 8 || subLen_8 > uint64(len(b)-sn_8-8) {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	end_8 := sn_8 + int(subLen_8)
-	sub_8 := b[sn_8:end_8]
-	b = b[end_8:]
-	if b[0] != 0xb6 || b[1] != 0x02 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	b = b[2:]
-	aLen_9, an_9 := wire.DecodeVarint(b)
-	if an_9 == 0 || len(b)-an_9 < 3 || aLen_9 > uint64(len(b)-an_9-3) {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	end_9 := an_9 + int(aLen_9)
-	body_9 := b[an_9:end_9]
-	b = b[end_9:]
-	if len(body_9) < 2 || body_9[0] != wire.WireSubMsg {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	cu_9, cn_9 := wire.DecodeVarint(body_9[1:])
-	if cn_9 == 0 || cu_9 > uint64(len(body_9)-(1+cn_9)) {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	if b[0] != 0xc2 || b[1] != 0x02 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	b = b[2:]
-	v_10, vn_10 := wire.DecodeVarint(b)
-	if vn_10 == 0 {
-		return x.decodeOmniBuf(data, zeroCopy, 0, false)
-	}
-	b = b[vn_10:]
 	if len(b) != 0 {
 		return x.decodeOmniBuf(data, zeroCopy, 0, false)
 	}
+done:
 	if !wire.IsASCII(s_1) || !wire.IsASCII(body_6) {
 		return x.decodeOmniBuf(data, zeroCopy, 0, false)
 	}
+commit:
 	_omnibufProtoState_PeerUpdate.Reset(unsafe.Pointer(x), false)
-	x.Asn = uint32(v_0)
+	x.Asn = f_0
 	x.Active = f_2
-	x.UptimeSec = v_3
-	x.RssiDbm = int32(wire.DecodeZigZag(v_4))
+	x.UptimeSec = f_3
+	x.RssiDbm = f_4
 	x.CpuLoad = f_5
-	x.Sequence = v_10
+	x.Sequence = f_10
 	x.RouterId = wire.DecodeStr(s_1, zeroCopy)
-	{
+	if has_6 {
 		body := body_6
 		count := int(cu_6)
 		p := 1 + cn_6
@@ -1402,8 +1550,11 @@ func (x *PeerUpdate) UnmarshalOmniBuf(data []byte, zeroCopy bool) error {
 		if reused && count < oldLen {
 			clear(oldSlice[count:oldLen])
 		}
+	} else if len(x.Tags) != 0 {
+		clear(x.Tags)
+		x.Tags = x.Tags[:0]
 	}
-	{
+	if has_7 {
 		body := body_7
 		count := int(cu_7)
 		p := 1 + cn_7
@@ -1444,16 +1595,30 @@ func (x *PeerUpdate) UnmarshalOmniBuf(data []byte, zeroCopy bool) error {
 		if p != bLen {
 			return fmt.Errorf("omnibuf: uint32 array trailing bytes")
 		}
+	} else if len(x.Prefixes) != 0 {
+		x.Prefixes = x.Prefixes[:0]
 	}
-	if x.Location == nil {
-		x.Location = new(Location)
-	}
-	if !x.Location.unmarshalFlatFast(sub_8, zeroCopy) {
-		if err := x.Location.decodeOmniBuf(sub_8, zeroCopy, 1, false); err != nil {
-			return err
+	if has_8 {
+		if x.Location == nil {
+			x.Location = new(Location)
+			if len(sub_8) > 0 {
+				if !x.Location.unmarshalFlatFast(sub_8, zeroCopy) {
+					if err := x.Location.decodeOmniBuf(sub_8, zeroCopy, 1, false); err != nil {
+						return err
+					}
+				}
+			}
+		} else {
+			if !x.Location.unmarshalFlatFast(sub_8, zeroCopy) {
+				if err := x.Location.decodeOmniBuf(sub_8, zeroCopy, 1, false); err != nil {
+					return err
+				}
+			}
 		}
+	} else if x.Location != nil {
+		x.Location = nil
 	}
-	{
+	if has_9 {
 		body := body_9
 		count := int(cu_9)
 		p := 1 + cn_9
@@ -1526,6 +1691,9 @@ func (x *PeerUpdate) UnmarshalOmniBuf(data []byte, zeroCopy bool) error {
 		if reused && count < oldLen {
 			clear(oldSlice[count:oldLen])
 		}
+	} else if len(x.Neighbors) != 0 {
+		clear(x.Neighbors)
+		x.Neighbors = x.Neighbors[:0]
 	}
 	return nil
 }
@@ -2021,31 +2189,52 @@ func (x *OpaquePeerUpdate) SetSequence(v uint64) { x.f_sequence = v; x.dirty |= 
 func (x *OpaquePeerUpdate) appendDirtyField(b []byte, fnum uint16) []byte {
 	switch fnum {
 	case 1:
+		if x.f_asn == 0 {
+			return b
+		}
 		b = append(b, 0x21)
 		return wire.AppendVarint(b, uint64(x.f_asn))
 	case 2:
+		if len(x.f_router_id) == 0 {
+			return b
+		}
 		b = append(b, 0x55)
 		b = wire.AppendVarint(b, uint64(len(x.f_router_id)))
 		return append(b, x.f_router_id...)
 	case 3:
-		if x.f_active {
-			return wire.AppendVarint(b, 51)
+		if !x.f_active {
+			return b
 		}
-		return wire.AppendVarint(b, 50)
+		return wire.AppendVarint(b, 51)
 	case 4:
+		if x.f_uptime_sec == 0 {
+			return b
+		}
 		b = append(b, 0x81)
 		return wire.AppendVarint(b, x.f_uptime_sec)
 	case 5:
+		if x.f_rssi_dbm == 0 {
+			return b
+		}
 		b = append(b, 0xa3)
 		return wire.AppendVarint(b, wire.EncodeZigZag(int64(x.f_rssi_dbm)))
 	case 6:
+		if math.Float64bits(x.f_cpu_load) == 0 {
+			return b
+		}
 		b = append(b, 0xd3)
 		v := math.Float64bits(x.f_cpu_load)
 		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))
 	case 7:
+		if len(x.f_tags) == 0 {
+			return b
+		}
 		b = append(b, 0xfb)
 		return wire.EncodeStringArr(b, x.f_tags)
 	case 8:
+		if len(x.f_prefixes) == 0 {
+			return b
+		}
 		b = append(b, 0x36, 0x02)
 		return wire.EncodeUintArr(b, x.f_prefixes)
 	case 9:
@@ -2058,8 +2247,19 @@ func (x *OpaquePeerUpdate) appendDirtyField(b []byte, fnum uint16) []byte {
 		if x.f_location != nil {
 			b = x.f_location.MarshalOmniBufAppend(b)
 		}
-		return wire.BackpatchContainerLen(b, lenPos)
+		if d := len(b) - lenPos; d == 2 {
+			b[lenPos] = 0x01
+			b = b[:lenPos+1]
+		} else if d <= 16385 {
+			binary.LittleEndian.PutUint16(b[lenPos:], uint16(d<<2-6))
+		} else {
+			b = wire.BackpatchContainerLen(b, lenPos)
+		}
+		return b
 	case 10:
+		if len(x.f_neighbors) == 0 {
+			return b
+		}
 		b = append(b, 0xb6, 0x02)
 		lenPos := len(b)
 		b = append(b, 0, 0, wire.WireSubMsg)
@@ -2070,10 +2270,20 @@ func (x *OpaquePeerUpdate) appendDirtyField(b []byte, fnum uint16) []byte {
 			if elem != nil {
 				b = elem.MarshalOmniBufAppend(b)
 			}
-			b = wire.BackpatchContainerLen(b, eLenPos)
+			if d := len(b) - eLenPos; d == 2 {
+				b[eLenPos] = 0x01
+				b = b[:eLenPos+1]
+			} else if d <= 16385 {
+				binary.LittleEndian.PutUint16(b[eLenPos:], uint16(d<<2-6))
+			} else {
+				b = wire.BackpatchContainerLen(b, eLenPos)
+			}
 		}
 		return wire.BackpatchContainerLen(b, lenPos)
 	case 11:
+		if x.f_sequence == 0 {
+			return b
+		}
 		b = append(b, 0xc2, 0x02)
 		return wire.AppendVarint(b, x.f_sequence)
 	}

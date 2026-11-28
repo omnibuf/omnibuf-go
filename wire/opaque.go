@@ -48,6 +48,10 @@ func SpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendDirt
 	cleanStart := 0
 	validEnd := 0
 	var emitted uint64
+	activeMask := dirtyMask &^ 1
+	if maxField < 63 {
+		activeMask &= (uint64(1) << (maxField + 1)) - 1
+	}
 
 	for pos < n {
 		fieldStart := pos
@@ -97,6 +101,27 @@ func SpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendDirt
 		fieldEnd := pos
 		validEnd = fieldEnd
 
+		if fnum > 0 {
+			var pending uint64
+			if fnum < 64 {
+				pending = (activeMask &^ emitted) & ((uint64(1) << fnum) - 1)
+			} else {
+				pending = activeMask &^ emitted
+			}
+			if pending != 0 {
+				if cleanStart < fieldStart {
+					dst = append(dst, raw[cleanStart:fieldStart]...)
+					cleanStart = fieldStart
+				}
+				for pending != 0 {
+					df := uint16(bits.TrailingZeros64(pending))
+					dst = appendDirty(dst, df)
+					emitted |= uint64(1) << df
+					pending &= pending - 1
+				}
+			}
+		}
+
 		var bit uint64
 		if fnum < 64 {
 			bit = uint64(1) << fnum
@@ -120,10 +145,7 @@ func SpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendDirt
 	}
 
 	// Append any newly added dirty fields that were not present in raw
-	rem := dirtyMask &^ emitted &^ 1
-	if maxField < 63 {
-		rem &= (uint64(1) << (maxField + 1)) - 1
-	}
+	rem := activeMask &^ emitted
 	for rem != 0 {
 		fnum := uint16(bits.TrailingZeros64(rem))
 		dst = appendDirty(dst, fnum)
@@ -148,6 +170,10 @@ func TrySpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendD
 	pos := 0
 	cleanStart := 0
 	var emitted uint64
+	activeMask := dirtyMask &^ 1
+	if maxField < 63 {
+		activeMask &= (uint64(1) << (maxField + 1)) - 1
+	}
 
 	for pos < n {
 		fieldStart := pos
@@ -189,6 +215,27 @@ func TrySpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendD
 		pos = nextPos
 		fieldEnd := pos
 
+		if fnum > 0 {
+			var pending uint64
+			if fnum < 64 {
+				pending = (activeMask &^ emitted) & ((uint64(1) << fnum) - 1)
+			} else {
+				pending = activeMask &^ emitted
+			}
+			if pending != 0 {
+				if cleanStart < fieldStart {
+					dst = append(dst, raw[cleanStart:fieldStart]...)
+					cleanStart = fieldStart
+				}
+				for pending != 0 {
+					df := uint16(bits.TrailingZeros64(pending))
+					dst = appendDirty(dst, df)
+					emitted |= uint64(1) << df
+					pending &= pending - 1
+				}
+			}
+		}
+
 		var bit uint64
 		if fnum < 64 {
 			bit = uint64(1) << fnum
@@ -211,10 +258,7 @@ func TrySpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendD
 		dst = append(dst, raw[cleanStart:n]...)
 	}
 
-	rem := dirtyMask &^ emitted &^ 1
-	if maxField < 63 {
-		rem &= (uint64(1) << (maxField + 1)) - 1
-	}
+	rem := activeMask &^ emitted
 	for rem != 0 {
 		fnum := uint16(bits.TrailingZeros64(rem))
 		dst = appendDirty(dst, fnum)

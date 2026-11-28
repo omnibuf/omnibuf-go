@@ -558,7 +558,7 @@ func TestEditions_PresenceInheritanceOverrides(t *testing.T) {
 		t.Fatal("m_field_imp should override to IMPLICIT presence")
 	}
 
-	// Verify absent vs explicit zero on MsgExplicitOverride.
+	// Verify absent vs explicit zero vs implicit zero on MsgExplicitOverride.
 	m1 := dynamicpb.NewMessage(msgExpMD)
 	w1, err := Marshal(m1)
 	if err != nil {
@@ -567,8 +567,11 @@ func TestEditions_PresenceInheritanceOverrides(t *testing.T) {
 	if _, _, ok := wire.LocateField(w1, 1); ok {
 		t.Fatal("absent m_exp should not be encoded")
 	}
-	if _, _, ok := wire.LocateField(w1, 2); !ok {
-		t.Fatal("implicit m_field_imp should be encoded even when zero")
+	if _, _, ok := wire.LocateField(w1, 2); ok {
+		t.Fatal("implicit zero m_field_imp should be omitted on Editions")
+	}
+	if len(w1) != 0 {
+		t.Fatalf("empty MsgExplicitOverride encoded to %d bytes (%x), want 0", len(w1), w1)
 	}
 
 	m2 := dynamicpb.NewMessage(msgExpMD)
@@ -580,12 +583,183 @@ func TestEditions_PresenceInheritanceOverrides(t *testing.T) {
 	if _, _, ok := wire.LocateField(w2, 1); !ok {
 		t.Fatal("explicit zero m_exp must be encoded")
 	}
+	if _, _, ok := wire.LocateField(w2, 2); ok {
+		t.Fatal("implicit zero m_field_imp should remain omitted when m_exp is explicitly zero")
+	}
 	out := dynamicpb.NewMessage(msgExpMD)
 	if err := Unmarshal(w2, out); err != nil {
 		t.Fatalf("Unmarshal w2: %v", err)
 	}
 	if !out.Has(msgExpMD.Fields().ByNumber(1)) || out.Get(msgExpMD.Fields().ByNumber(1)).Int() != 0 {
 		t.Fatal("explicit zero m_exp presence lost on round-trip")
+	}
+	if out.Get(msgExpMD.Fields().ByNumber(2)).Int() != 0 {
+		t.Fatalf("implicit m_field_imp = %d, want 0", out.Get(msgExpMD.Fields().ByNumber(2)).Int())
+	}
+
+	// Non-zero implicit field must be encoded and round-trip, then clear on empty decode.
+	m3 := dynamicpb.NewMessage(msgExpMD)
+	m3.Set(msgExpMD.Fields().ByNumber(2), protoreflect.ValueOfInt32(42))
+	w3, err := Marshal(m3)
+	if err != nil {
+		t.Fatalf("Marshal m3: %v", err)
+	}
+	if _, _, ok := wire.LocateField(w3, 1); ok {
+		t.Fatal("absent m_exp should not be encoded")
+	}
+	if _, _, ok := wire.LocateField(w3, 2); !ok {
+		t.Fatal("non-zero implicit m_field_imp must be encoded")
+	}
+	if err := Unmarshal(w3, out); err != nil {
+		t.Fatalf("Unmarshal w3: %v", err)
+	}
+	if out.Has(msgExpMD.Fields().ByNumber(1)) {
+		t.Fatal("stale explicit m_exp should be cleared on absent decode")
+	}
+	if out.Get(msgExpMD.Fields().ByNumber(2)).Int() != 42 {
+		t.Fatalf("implicit m_field_imp = %d, want 42", out.Get(msgExpMD.Fields().ByNumber(2)).Int())
+	}
+	if err := Unmarshal(nil, out); err != nil {
+		t.Fatalf("Unmarshal empty into dirty out: %v", err)
+	}
+	if out.Get(msgExpMD.Fields().ByNumber(2)).Int() != 0 {
+		t.Fatalf("stale implicit m_field_imp = %d, want 0 after empty decode", out.Get(msgExpMD.Fields().ByNumber(2)).Int())
+	}
+}
+
+func TestEditions_SparseOmissionAndExplicitPresenceMatrix(t *testing.T) {
+	for _, year := range []string{"2023", "2024", "2026"} {
+		t.Run("edition_"+year, func(t *testing.T) {
+			vis := ""
+			extra := ""
+			if year == "2026" {
+				vis = "export "
+				extra = "option features.default_symbol_visibility = STRICT;\n"
+			}
+			src := `edition = "` + year + `";
+package test.sparse` + year + `;
+` + extra + `
+` + vis + `enum Mode {
+  MODE_UNSPECIFIED = 0;
+  MODE_ON = 1;
+}
+
+` + vis + `message Leaf {
+  int32 id = 1;
+  int32 imp_val = 2 [features.field_presence = IMPLICIT];
+}
+
+` + vis + `message SparseEditions {
+  int32 exp_int = 1;
+  bool exp_bool = 2;
+  string exp_str = 3;
+  bytes exp_bytes = 4;
+  float exp_f32 = 5;
+  double exp_f64 = 6;
+  Mode exp_mode = 7;
+
+  int32 imp_int = 8 [features.field_presence = IMPLICIT];
+  bool imp_bool = 9 [features.field_presence = IMPLICIT];
+  string imp_str = 10 [features.field_presence = IMPLICIT];
+  bytes imp_bytes = 11 [features.field_presence = IMPLICIT];
+  float imp_f32 = 12 [features.field_presence = IMPLICIT];
+  double imp_f64 = 13 [features.field_presence = IMPLICIT];
+  Mode imp_mode = 14 [features.field_presence = IMPLICIT];
+
+  repeated int32 packed_list = 15 [features.repeated_field_encoding = PACKED];
+  repeated int32 expanded_list = 16 [features.repeated_field_encoding = EXPANDED];
+  map<string, int32> scores = 17;
+
+  Leaf sub_lp = 18;
+  Leaf sub_delim = 19 [features.message_encoding = DELIMITED];
+
+  oneof pick {
+    int32 pick_int = 20;
+    bool pick_bool = 21;
+    string pick_str = 22;
+    Leaf pick_leaf = 23;
+  }
+}
+`
+			files := compileProtoToFiles(t, map[string]string{"sparse.proto": src})
+			pkg := protoreflect.FullName("test.sparse" + year)
+			md := mustFindMessage(t, files, pkg+".SparseEditions")
+			leafMD := mustFindMessage(t, files, pkg+".Leaf")
+
+			// 1. Completely empty message encodes to 0 bytes (all absent explicit, zero implicit, empty lists/maps omitted).
+			empty := dynamicpb.NewMessage(md)
+			emptyWire, err := Marshal(empty)
+			if err != nil {
+				t.Fatalf("Marshal empty: %v", err)
+			}
+			if len(emptyWire) != 0 {
+				t.Fatalf("empty edition %s message encoded to %d bytes (%x), want 0", year, len(emptyWire), emptyWire)
+			}
+
+			// 2. Explicit zeros + empty present submessages + active zero oneof MUST all be emitted,
+			// while implicit zeros and empty repeated/map fields MUST remain omitted.
+			expZeros := dynamicpb.NewMessage(md)
+			expZeros.Set(md.Fields().ByNumber(1), protoreflect.ValueOfInt32(0))
+			expZeros.Set(md.Fields().ByNumber(2), protoreflect.ValueOfBool(false))
+			expZeros.Set(md.Fields().ByNumber(3), protoreflect.ValueOfString(""))
+			expZeros.Set(md.Fields().ByNumber(4), protoreflect.ValueOfBytes([]byte{}))
+			expZeros.Set(md.Fields().ByNumber(5), protoreflect.ValueOfFloat32(0))
+			expZeros.Set(md.Fields().ByNumber(6), protoreflect.ValueOfFloat64(0))
+			expZeros.Set(md.Fields().ByNumber(7), protoreflect.ValueOfEnum(0))
+			expZeros.Set(md.Fields().ByNumber(18), protoreflect.ValueOfMessage(dynamicpb.NewMessage(leafMD)))
+			expZeros.Set(md.Fields().ByNumber(19), protoreflect.ValueOfMessage(dynamicpb.NewMessage(leafMD)))
+			expZeros.Set(md.Fields().ByNumber(21), protoreflect.ValueOfBool(false))
+
+			zeroWire, err := Marshal(expZeros)
+			if err != nil {
+				t.Fatalf("Marshal explicit zeros: %v", err)
+			}
+			for _, fnum := range []uint16{1, 2, 3, 4, 5, 6, 7, 18, 19, 21} {
+				if _, _, ok := wire.LocateField(zeroWire, fnum); !ok {
+					t.Fatalf("explicit field #%d missing on wire", fnum)
+				}
+			}
+			for _, fnum := range []uint16{8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 22, 23} {
+				if _, _, ok := wire.LocateField(zeroWire, fnum); ok {
+					t.Fatalf("omittable implicit/absent field #%d unexpectedly present on wire", fnum)
+				}
+			}
+
+			out := dynamicpb.NewMessage(md)
+			if err := Unmarshal(zeroWire, out); err != nil {
+				t.Fatalf("Unmarshal explicit zeros: %v", err)
+			}
+			if !proto.Equal(expZeros, out) {
+				t.Fatalf("explicit zeros round-trip mismatch:\ngot:  %v\nwant: %v", out, expZeros)
+			}
+
+			// 3. Sparse populated message: only 1 explicit + 1 implicit non-zero + 1 map entry with zero value.
+			sparse := dynamicpb.NewMessage(md)
+			sparse.Set(md.Fields().ByNumber(1), protoreflect.ValueOfInt32(7))
+			sparse.Set(md.Fields().ByNumber(8), protoreflect.ValueOfInt32(9))
+			sparse.Mutable(md.Fields().ByNumber(17)).Map().Set(protoreflect.ValueOfString("zero_val").MapKey(), protoreflect.ValueOfInt32(0))
+			sparseWire, err := MarshalDeterministic(sparse)
+			if err != nil {
+				t.Fatalf("Marshal sparse: %v", err)
+			}
+			for _, fnum := range []uint16{1, 8, 17} {
+				if _, _, ok := wire.LocateField(sparseWire, fnum); !ok {
+					t.Fatalf("sparse field #%d missing", fnum)
+				}
+			}
+			for _, fnum := range []uint16{2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23} {
+				if _, _, ok := wire.LocateField(sparseWire, fnum); ok {
+					t.Fatalf("sparse omitted field #%d unexpectedly present", fnum)
+				}
+			}
+			// Decode sparse over dirty `out` (which had all explicit zeros set!) and verify stale fields clear.
+			if err := Unmarshal(sparseWire, out); err != nil {
+				t.Fatalf("Unmarshal sparse over dirty out: %v", err)
+			}
+			if !proto.Equal(sparse, out) {
+				t.Fatalf("sparse over dirty round-trip mismatch:\ngot:  %v\nwant: %v", out, sparse)
+			}
+		})
 	}
 }
 

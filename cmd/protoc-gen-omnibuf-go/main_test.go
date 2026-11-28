@@ -57,7 +57,7 @@ type Wide struct {
 func TestRoundTrip(t *testing.T){
  for _, flag:=range []bool{true,false}{
  in:=Wide{F_1: 11, F_66: 66, Flag: flag, Numbers: []uint32{1,2}, FixedNums: []uint32{7,8}, Blobs: [][]byte{[]byte("aa"), []byte("bb")}};packet:=in.MarshalOmniBufAppend(nil)
- got,ok:=wire.ReadBool(packet,65535);if !ok || got!=flag {t.Fatalf("boolean tag: %x",packet)}
+ got,ok:=wire.ReadBool(packet,65535);if flag { if !ok || !got {t.Fatalf("boolean tag true: %x",packet)} } else { if ok {t.Fatalf("boolean tag false should be omitted: %x",packet)} }
  var out Wide;if err:=out.UnmarshalOmniBuf(append(packet,packet...),false);err!=nil{t.Fatal(err)}
  if out.F_1!=11 || out.F_66!=66 || out.Flag!=flag || !reflect.DeepEqual(out.Numbers,[]uint32{1,2,1,2}) || !reflect.DeepEqual(out.FixedNums,[]uint32{7,8,7,8}) || len(out.Blobs)!=4 {t.Fatalf("merge: %+v",out)}
  if err:=out.UnmarshalOmniBuf(nil,false);err!=nil{t.Fatal(err)}
@@ -95,5 +95,33 @@ func TestRejectUnsupportedGeneratedField(t *testing.T) {
 	resp := gen.Response()
 	if !strings.Contains(resp.GetError(), "unsupported field") {
 		t.Fatalf("missing actionable diagnostic: %v", resp)
+	}
+}
+
+func TestRejectProto2File(t *testing.T) {
+	req := peerProtoRequest()
+	req.ProtoFile[0].Syntax = proto.String("proto2")
+	// Even a proto2 message with only repeated fields must be rejected instead of entering proto3 zero-omission codegen.
+	req.ProtoFile[0].MessageType = []*descriptorpb.DescriptorProto{
+		{
+			Name: proto.String("OnlyRepeated"),
+			Field: []*descriptorpb.FieldDescriptorProto{
+				{
+					Name:   proto.String("items"),
+					Number: proto.Int32(1),
+					Label:  descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(),
+					Type:   descriptorpb.FieldDescriptorProto_TYPE_UINT32.Enum(),
+				},
+			},
+		},
+	}
+	gen, err := protogen.Options{}.New(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	generateFile(gen, gen.Files[0])
+	resp := gen.Response()
+	if !strings.Contains(resp.GetError(), "proto2") {
+		t.Fatalf("expected proto2 rejection error, got: %q", resp.GetError())
 	}
 }

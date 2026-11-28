@@ -482,6 +482,31 @@ func decodeProtoScalarPayload(data []byte, pos int, k protoreflect.Kind) (protor
 	}
 }
 
+func isImplicitZeroProtoValue(fd protoreflect.FieldDescriptor, val protoreflect.Value) bool {
+	switch fd.Kind() {
+	case protoreflect.BoolKind:
+		return !val.Bool()
+	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
+		protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
+		return val.Int() == 0
+	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind,
+		protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+		return val.Uint() == 0
+	case protoreflect.FloatKind:
+		return math.Float32bits(float32(val.Float())) == 0
+	case protoreflect.DoubleKind:
+		return math.Float64bits(val.Float()) == 0
+	case protoreflect.StringKind:
+		return len(val.String()) == 0
+	case protoreflect.BytesKind:
+		return len(val.Bytes()) == 0
+	case protoreflect.EnumKind:
+		return val.Enum() == 0
+	default:
+		return false
+	}
+}
+
 func encodeProtoReflectMsg(dst []byte, m protoreflect.Message, opts MarshalOptions, depth int) ([]byte, error) {
 	if depth > omnibuf.MaxNestingDepth {
 		return nil, fmt.Errorf("%w: nesting depth %d exceeds omnibuf.MaxNestingDepth (%d)", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
@@ -504,6 +529,7 @@ func encodeProtoReflectMsg(dst []byte, m protoreflect.Message, opts MarshalOptio
 	if entry.editionErr != nil {
 		return nil, entry.editionErr
 	}
+	isEditions := md.Syntax() == protoreflect.Editions
 
 	for _, fd := range entry.sortedFields {
 		fnum := uint32(fd.Number())
@@ -513,10 +539,13 @@ func encodeProtoReflectMsg(dst []byte, m protoreflect.Message, opts MarshalOptio
 		val := m.Get(fd)
 
 		if fd.IsMap() {
+			mp := val.Map()
+			if isEditions && mp.Len() == 0 {
+				continue
+			}
 			if depth+1 > omnibuf.MaxNestingDepth {
 				return nil, fmt.Errorf("%w: nesting depth %d exceeds omnibuf.MaxNestingDepth (%d)", omnibuf.ErrMaxDepth, depth+1, omnibuf.MaxNestingDepth)
 			}
-			mp := val.Map()
 			keyWT, err := protoFieldWireType(fd.MapKey())
 			if err != nil {
 				return nil, fmt.Errorf("omnibuf: field %s: %w", fd.Name(), err)
@@ -565,10 +594,13 @@ func encodeProtoReflectMsg(dst []byte, m protoreflect.Message, opts MarshalOptio
 		}
 
 		if fd.IsList() {
+			list := val.List()
+			if isEditions && list.Len() == 0 {
+				continue
+			}
 			if depth+1 > omnibuf.MaxNestingDepth {
 				return nil, fmt.Errorf("omnibuf: nesting depth %d exceeds omnibuf.MaxNestingDepth (%d)", depth+1, omnibuf.MaxNestingDepth)
 			}
-			list := val.List()
 			elem, err := protoFieldWireType(fd)
 			if err != nil {
 				return nil, err
@@ -594,6 +626,10 @@ func encodeProtoReflectMsg(dst []byte, m protoreflect.Message, opts MarshalOptio
 				}
 			}
 			dst = wire.BackpatchContainerLen(dst, lenPos)
+			continue
+		}
+
+		if isEditions && !fd.HasPresence() && isImplicitZeroProtoValue(fd, val) {
 			continue
 		}
 
@@ -861,7 +897,7 @@ func decodeProtoReflectMsg(data []byte, m protoreflect.Message, depth, maxDepth 
 	if !merge {
 		for i := range fields.Len() {
 			fd := fields.Get(i)
-			if !seen[uint32(fd.Number())] && m.Has(fd) {
+			if !seen[uint32(fd.Number())] && (m.Has(fd) || (!fd.HasPresence() && (fd.Kind() == protoreflect.FloatKind || fd.Kind() == protoreflect.DoubleKind))) {
 				m.Clear(fd)
 			}
 		}

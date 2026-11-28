@@ -385,6 +385,17 @@ func emitBackpatchLen(g *protogen.GeneratedFile, dstVar, lenPosVar string) {
 	g.P("\t}")
 }
 
+func emitBackpatchSubmsgLen(g *protogen.GeneratedFile, dstVar, lenPosVar string) {
+	g.P("\tif d := len(", dstVar, ") - ", lenPosVar, "; d == 2 {")
+	g.P("\t\t", dstVar, "[", lenPosVar, "] = 0x01")
+	g.P("\t\t", dstVar, " = ", dstVar, "[:", lenPosVar, "+1]")
+	g.P("\t} else if d <= 16385 {")
+	g.P("\t\tbinary.LittleEndian.PutUint16(", dstVar, "[", lenPosVar, ":], uint16(d<<2-6))")
+	g.P("\t} else {")
+	g.P("\t\t", dstVar, " = wire.BackpatchContainerLen(", dstVar, ", ", lenPosVar, ")")
+	g.P("\t}")
+}
+
 // generateOpenStructCodec generates single-pass MarshalOmniBufAppend and UnmarshalOmniBuf
 // methods directly onto the standard protoc-gen-go struct (e.g. *PeerUpdate).
 func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
@@ -416,74 +427,74 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 		return cmp.Compare(a.Desc.Number(), b.Desc.Number())
 	})
 
-	g.P("// MinWireSizeOmniBuf returns a fast lower bound on the encoded OmniBuf byte size of ", typeName, ".")
+	g.P("// MinWireSizeOmniBuf returns a fast inlineable lower bound on the variable-length encoded OmniBuf byte size of ", typeName, ".")
 	g.P("func (x *", typeName, ") MinWireSizeOmniBuf(depth int) int {")
 	g.P("	if x == nil || depth > 8 {")
 	g.P("		return 0")
 	g.P("	}")
-	constMinBytes := 0
-	for _, f := range orderedFields {
-		if f.Desc.IsMap() || f.Desc.IsList() || f.Desc.Kind() == protoreflect.MessageKind {
-			continue
-		}
-		switch f.Desc.Kind() {
-		case protoreflect.BoolKind:
-			constMinBytes++
-		case protoreflect.Fixed32Kind, protoreflect.Sfixed32Kind, protoreflect.FloatKind:
-			constMinBytes += 5
-		case protoreflect.Fixed64Kind, protoreflect.Sfixed64Kind, protoreflect.DoubleKind:
-			constMinBytes += 9
-		default:
-			constMinBytes += 2
-		}
-	}
-	g.P("	total := ", constMinBytes)
+	var minTerms []string
+	var minLoops []*protogen.Field
 	for _, f := range orderedFields {
 		if f.Desc.IsMap() {
+			minTerms = append(minTerms, fmt.Sprintf("len(x.%s)*4", f.GoName))
 			continue
 		}
 		if f.Desc.IsList() {
 			switch f.Desc.Kind() {
-			case protoreflect.StringKind:
-				g.P("	if len(x.", f.GoName, ") > 0 {")
-				g.P("		total += 4")
-				g.P("		for _, s := range x.", f.GoName, " {")
-				g.P("			total += 1 + len(s)")
-				g.P("		}")
-				g.P("	}")
-			case protoreflect.BytesKind:
-				g.P("	if len(x.", f.GoName, ") > 0 {")
-				g.P("		total += 4")
-				g.P("		for _, b := range x.", f.GoName, " {")
-				g.P("			total += 1 + len(b)")
-				g.P("		}")
-				g.P("	}")
-			case protoreflect.MessageKind:
-				g.P("	if len(x.", f.GoName, ") > 0 {")
-				g.P("		total += 4")
-				g.P("		for _, elem := range x.", f.GoName, " {")
-				g.P("			total += 2 + elem.MinWireSizeOmniBuf(depth+1)")
-				g.P("		}")
-				g.P("	}")
+			case protoreflect.StringKind, protoreflect.BytesKind, protoreflect.MessageKind:
+				minLoops = append(minLoops, f)
 			case protoreflect.Fixed32Kind, protoreflect.Sfixed32Kind, protoreflect.FloatKind:
-				g.P("	total += 3 + len(x.", f.GoName, ")*4")
+				minTerms = append(minTerms, fmt.Sprintf("len(x.%s)*4", f.GoName))
 			case protoreflect.Fixed64Kind, protoreflect.Sfixed64Kind, protoreflect.DoubleKind:
-				g.P("	total += 3 + len(x.", f.GoName, ")*8")
+				minTerms = append(minTerms, fmt.Sprintf("len(x.%s)*8", f.GoName))
 			default:
-				g.P("	total += 3 + len(x.", f.GoName, ")")
+				minTerms = append(minTerms, fmt.Sprintf("len(x.%s)", f.GoName))
 			}
 			continue
 		}
 		switch f.Desc.Kind() {
 		case protoreflect.StringKind, protoreflect.BytesKind:
-			g.P("	total += len(x.", f.GoName, ")")
+			minTerms = append(minTerms, fmt.Sprintf("len(x.%s)", f.GoName))
 		case protoreflect.MessageKind:
-			g.P("	if x.", f.GoName, " != nil {")
-			g.P("		total += 3 + x.", f.GoName, ".MinWireSizeOmniBuf(depth+1)")
-			g.P("	}")
+			minLoops = append(minLoops, f)
 		}
 	}
-	g.P("	return total")
+	if len(minLoops) == 0 {
+		if len(minTerms) == 0 {
+			g.P("	return 0")
+		} else {
+			g.P("	return ", strings.Join(minTerms, " + "))
+		}
+	} else {
+		if len(minTerms) == 0 {
+			g.P("	total := 0")
+		} else {
+			g.P("	total := ", strings.Join(minTerms, " + "))
+		}
+		for _, f := range minLoops {
+			if f.Desc.IsList() {
+				switch f.Desc.Kind() {
+				case protoreflect.StringKind:
+					g.P("	for _, s := range x.", f.GoName, " {")
+					g.P("		total += 1 + len(s)")
+					g.P("	}")
+				case protoreflect.BytesKind:
+					g.P("	for _, b := range x.", f.GoName, " {")
+					g.P("		total += 1 + len(b)")
+					g.P("	}")
+				case protoreflect.MessageKind:
+					g.P("	for _, elem := range x.", f.GoName, " {")
+					g.P("		total += 2 + elem.MinWireSizeOmniBuf(depth+1)")
+					g.P("	}")
+				}
+			} else if f.Desc.Kind() == protoreflect.MessageKind {
+				g.P("	if x.", f.GoName, " != nil {")
+				g.P("		total += 2 + x.", f.GoName, ".MinWireSizeOmniBuf(depth+1)")
+				g.P("	}")
+			}
+		}
+		g.P("	return total")
+	}
 	g.P("}")
 	g.P()
 
@@ -499,7 +510,7 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 	if emitMarshalBody {
 		g.P("	if dst == nil {")
 		g.P("		minSize := x.MinWireSizeOmniBuf(0)")
-		g.P("		dst = make([]byte, 0, max(64, minSize+minSize/4))")
+		g.P("		dst = make([]byte, 0, max(32, minSize+minSize/4+16))")
 		g.P("	}")
 		for i, f := range orderedFields {
 			fnum := uint16(f.Desc.Number())
@@ -507,11 +518,8 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 			rawTag := (uint64(fnum) << 4) | uint64(wt)
 			if f.Desc.Kind() == protoreflect.BoolKind && !f.Desc.IsList() {
 				tTrue := (uint64(fnum) << 4) | uint64(wire.WireBoolTrue)
-				tFalse := (uint64(fnum) << 4) | uint64(wire.WireBoolFalse)
 				g.P("\tif x.", f.GoName, " {")
 				emitConstTag(g, "dst", tTrue)
-				g.P("\t} else {")
-				emitConstTag(g, "dst", tFalse)
 				g.P("\t}")
 				continue
 			}
@@ -526,126 +534,162 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 				g.P("		} else {")
 				g.P("			dst = append(dst, 0, 0)")
 				g.P("			dst = x.", f.GoName, ".MarshalOmniBufAppend(dst)")
-				emitBackpatchLen(g, "dst", fmt.Sprintf("lenPos_%d", i))
+				emitBackpatchSubmsgLen(g, "dst", fmt.Sprintf("lenPos_%d", i))
 				g.P("		}")
 				g.P("\t}")
 				continue
 			}
-			emitConstTag(g, "dst", rawTag)
 
 			if f.Desc.IsMap() {
-				g.P("	dst = wire.EncodeMapStringUint(dst, x.", f.GoName, ", true)")
+				g.P("\tif len(x.", f.GoName, ") > 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		dst = wire.EncodeMapStringUint(dst, x.", f.GoName, ", true)")
+				g.P("\t}")
 				continue
 			}
 
 			if f.Desc.IsList() {
+				g.P("\tif len(x.", f.GoName, ") > 0 {")
+				emitConstTag(g, "dst", rawTag)
 				switch f.Desc.Kind() {
 				case protoreflect.StringKind:
-					g.P("	arrMin_", i, " := 2")
-					g.P("	for _, s := range x.", f.GoName, " {")
-					g.P("		arrMin_", i, " += 1 + len(s)")
-					g.P("	}")
-					g.P("	lenPos_", i, " := len(dst)")
-					g.P("	if arrMin_", i, " > wire.Max2BContainerLen {")
-					g.P("		dst = append(dst, 0, 0, 0, 0, wire.WireString)")
-					g.P("	} else {")
-					g.P("		dst = append(dst, 0, 0, wire.WireString)")
-					g.P("	}")
-					g.P("	dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
-					g.P("	for _, s := range x.", f.GoName, " {")
-					g.P("		dst = wire.AppendVarint(dst, uint64(len(s)))")
-					g.P("		dst = append(dst, s...)")
-					g.P("	}")
-					g.P("	if arrMin_", i, " > wire.Max2BContainerLen {")
-					g.P("		dst = wire.BackpatchContainerLen4(dst, lenPos_", i, ")")
-					g.P("	} else {")
+					g.P("		arrMin_", i, " := 2")
+					g.P("		for _, s := range x.", f.GoName, " {")
+					g.P("			arrMin_", i, " += 1 + len(s)")
+					g.P("		}")
+					g.P("		lenPos_", i, " := len(dst)")
+					g.P("		if arrMin_", i, " > wire.Max2BContainerLen {")
+					g.P("			dst = append(dst, 0, 0, 0, 0, wire.WireString)")
+					g.P("		} else {")
+					g.P("			dst = append(dst, 0, 0, wire.WireString)")
+					g.P("		}")
+					g.P("		dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
+					g.P("		for _, s := range x.", f.GoName, " {")
+					g.P("			dst = wire.AppendVarint(dst, uint64(len(s)))")
+					g.P("			dst = append(dst, s...)")
+					g.P("		}")
+					g.P("		if arrMin_", i, " > wire.Max2BContainerLen {")
+					g.P("			dst = wire.BackpatchContainerLen4(dst, lenPos_", i, ")")
+					g.P("		} else {")
 					emitBackpatchLen(g, "dst", fmt.Sprintf("lenPos_%d", i))
-					g.P("	}")
+					g.P("		}")
 				case protoreflect.BytesKind:
-					g.P("	dst = wire.EncodeBytesArr(dst, x.", f.GoName, ")")
+					g.P("		dst = wire.EncodeBytesArr(dst, x.", f.GoName, ")")
 				case protoreflect.BoolKind:
-					g.P("	dst = wire.EncodeBoolArr(dst, x.", f.GoName, ")")
+					g.P("		dst = wire.EncodeBoolArr(dst, x.", f.GoName, ")")
 				case protoreflect.Uint32Kind, protoreflect.Uint64Kind:
-					g.P("	lenPos_", i, " := len(dst)")
-					g.P("	dst = append(dst, 0, 0, wire.WireUint)")
-					g.P("	dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
-					g.P("	for _, v := range x.", f.GoName, " {")
-					g.P("		dst = wire.AppendVarint(dst, uint64(v))")
-					g.P("	}")
+					g.P("		lenPos_", i, " := len(dst)")
+					g.P("		dst = append(dst, 0, 0, wire.WireUint)")
+					g.P("		dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
+					g.P("		for _, v := range x.", f.GoName, " {")
+					g.P("			dst = wire.AppendVarint(dst, uint64(v))")
+					g.P("		}")
 					emitBackpatchLen(g, "dst", fmt.Sprintf("lenPos_%d", i))
 				case protoreflect.Sint32Kind, protoreflect.Int32Kind, protoreflect.Sint64Kind, protoreflect.Int64Kind:
-					g.P("	dst = wire.EncodeSintArr(dst, x.", f.GoName, ")")
+					g.P("		dst = wire.EncodeSintArr(dst, x.", f.GoName, ")")
 				case protoreflect.Fixed32Kind:
-					g.P("	dst = wire.EncodeFixed32Arr(dst, x.", f.GoName, ", wire.WireFixed32)")
+					g.P("		dst = wire.EncodeFixed32Arr(dst, x.", f.GoName, ", wire.WireFixed32)")
 				case protoreflect.Fixed64Kind:
-					g.P("	dst = wire.EncodeFixed64Arr(dst, x.", f.GoName, ", wire.WireFixed64)")
+					g.P("		dst = wire.EncodeFixed64Arr(dst, x.", f.GoName, ", wire.WireFixed64)")
 				case protoreflect.Sfixed32Kind:
-					g.P("	dst = wire.EncodeFixed32Arr(dst, x.", f.GoName, ", wire.WireSfixed32)")
+					g.P("		dst = wire.EncodeFixed32Arr(dst, x.", f.GoName, ", wire.WireSfixed32)")
 				case protoreflect.Sfixed64Kind:
-					g.P("	dst = wire.EncodeFixed64Arr(dst, x.", f.GoName, ", wire.WireSfixed64)")
+					g.P("		dst = wire.EncodeFixed64Arr(dst, x.", f.GoName, ", wire.WireSfixed64)")
 				case protoreflect.FloatKind:
-					g.P("	dst = wire.EncodeFloat32Arr(dst, x.", f.GoName, ")")
+					g.P("		dst = wire.EncodeFloat32Arr(dst, x.", f.GoName, ")")
 				case protoreflect.DoubleKind:
-					g.P("	dst = wire.EncodeFloat64Arr(dst, x.", f.GoName, ")")
+					g.P("		dst = wire.EncodeFloat64Arr(dst, x.", f.GoName, ")")
 				case protoreflect.MessageKind:
-					g.P("	arrMin_", i, " := 2")
-					g.P("	for _, elem := range x.", f.GoName, " {")
-					g.P("		arrMin_", i, " += 2 + elem.MinWireSizeOmniBuf(0)")
-					g.P("	}")
-					g.P("	lenPos_", i, " := len(dst)")
-					g.P("	if arrMin_", i, " > wire.Max2BContainerLen {")
-					g.P("		dst = append(dst, 0, 0, 0, 0, wire.WireSubMsg)")
-					g.P("	} else {")
-					g.P("		dst = append(dst, 0, 0, wire.WireSubMsg)")
-					g.P("	}")
-					g.P("	dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
-					g.P("	for _, elem := range x.", f.GoName, " {")
-					g.P("		eLenPos := len(dst)")
-					g.P("		if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {")
-					g.P("			dst = append(dst, 0, 0, 0, 0)")
-					g.P("			dst = elem.MarshalOmniBufAppend(dst)")
-					g.P("			dst = wire.BackpatchContainerLen4(dst, eLenPos)")
-					g.P("		} else {")
-					g.P("			dst = append(dst, 0, 0)")
-					g.P("			if elem != nil {")
-					g.P("				dst = elem.MarshalOmniBufAppend(dst)")
-					g.P("			}")
-					emitBackpatchLen(g, "dst", "eLenPos")
+					g.P("		arrMin_", i, " := 2")
+					g.P("		for _, elem := range x.", f.GoName, " {")
+					g.P("			arrMin_", i, " += 2 + elem.MinWireSizeOmniBuf(0)")
 					g.P("		}")
-					g.P("	}")
-					g.P("	if arrMin_", i, " > wire.Max2BContainerLen {")
-					g.P("		dst = wire.BackpatchContainerLen4(dst, lenPos_", i, ")")
-					g.P("	} else {")
+					g.P("		lenPos_", i, " := len(dst)")
+					g.P("		if arrMin_", i, " > wire.Max2BContainerLen {")
+					g.P("			dst = append(dst, 0, 0, 0, 0, wire.WireSubMsg)")
+					g.P("			dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
+					g.P("			for _, elem := range x.", f.GoName, " {")
+					g.P("				eLenPos := len(dst)")
+					g.P("				if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {")
+					g.P("					dst = append(dst, 0, 0, 0, 0)")
+					g.P("					dst = elem.MarshalOmniBufAppend(dst)")
+					g.P("					dst = wire.BackpatchContainerLen4(dst, eLenPos)")
+					g.P("				} else {")
+					g.P("					dst = append(dst, 0, 0)")
+					g.P("					if elem != nil {")
+					g.P("						dst = elem.MarshalOmniBufAppend(dst)")
+					g.P("					}")
+					emitBackpatchSubmsgLen(g, "dst", "eLenPos")
+					g.P("				}")
+					g.P("			}")
+					g.P("			dst = wire.BackpatchContainerLen4(dst, lenPos_", i, ")")
+					g.P("		} else {")
+					g.P("			dst = append(dst, 0, 0, wire.WireSubMsg)")
+					g.P("			dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
+					g.P("			for _, elem := range x.", f.GoName, " {")
+					g.P("				eLenPos := len(dst)")
+					g.P("				dst = append(dst, 0, 0)")
+					g.P("				if elem != nil {")
+					g.P("					dst = elem.MarshalOmniBufAppend(dst)")
+					g.P("				}")
+					emitBackpatchSubmsgLen(g, "dst", "eLenPos")
+					g.P("			}")
 					emitBackpatchLen(g, "dst", fmt.Sprintf("lenPos_%d", i))
-					g.P("	}")
+					g.P("		}")
 				}
+				g.P("\t}")
 				continue
 			}
 
 			switch f.Desc.Kind() {
 			case protoreflect.Uint32Kind:
-				g.P("	dst = wire.AppendVarint(dst, uint64(x.", f.GoName, "))")
+				g.P("\tif x.", f.GoName, " != 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		dst = wire.AppendVarint(dst, uint64(x.", f.GoName, "))")
+				g.P("\t}")
 			case protoreflect.Uint64Kind:
-				g.P("	dst = wire.AppendVarint(dst, x.", f.GoName, ")")
+				g.P("\tif x.", f.GoName, " != 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		dst = wire.AppendVarint(dst, x.", f.GoName, ")")
+				g.P("\t}")
 			case protoreflect.Sint32Kind, protoreflect.Int32Kind:
-				g.P("	dst = wire.AppendVarint(dst, wire.EncodeZigZag(int64(x.", f.GoName, ")))")
+				g.P("\tif x.", f.GoName, " != 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		dst = wire.AppendVarint(dst, wire.EncodeZigZag(int64(x.", f.GoName, ")))")
+				g.P("\t}")
 			case protoreflect.Sint64Kind, protoreflect.Int64Kind:
-				g.P("	dst = wire.AppendVarint(dst, wire.EncodeZigZag(x.", f.GoName, "))")
+				g.P("\tif x.", f.GoName, " != 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		dst = wire.AppendVarint(dst, wire.EncodeZigZag(x.", f.GoName, "))")
+				g.P("\t}")
 			case protoreflect.Fixed32Kind, protoreflect.Sfixed32Kind:
-				g.P("	b_", i, " := uint32(x.", f.GoName, ")")
-				g.P("	dst = append(dst, byte(b_", i, "), byte(b_", i, ">>8), byte(b_", i, ">>16), byte(b_", i, ">>24))")
+				g.P("\tif x.", f.GoName, " != 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		b_", i, " := uint32(x.", f.GoName, ")")
+				g.P("		dst = append(dst, byte(b_", i, "), byte(b_", i, ">>8), byte(b_", i, ">>16), byte(b_", i, ">>24))")
+				g.P("\t}")
 			case protoreflect.Fixed64Kind, protoreflect.Sfixed64Kind:
-				g.P("	b_", i, " := uint64(x.", f.GoName, ")")
-				g.P("	dst = append(dst, byte(b_", i, "), byte(b_", i, ">>8), byte(b_", i, ">>16), byte(b_", i, ">>24), byte(b_", i, ">>32), byte(b_", i, ">>40), byte(b_", i, ">>48), byte(b_", i, ">>56))")
+				g.P("\tif x.", f.GoName, " != 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		b_", i, " := uint64(x.", f.GoName, ")")
+				g.P("		dst = append(dst, byte(b_", i, "), byte(b_", i, ">>8), byte(b_", i, ">>16), byte(b_", i, ">>24), byte(b_", i, ">>32), byte(b_", i, ">>40), byte(b_", i, ">>48), byte(b_", i, ">>56))")
+				g.P("\t}")
 			case protoreflect.FloatKind:
-				g.P("	b_", i, " := math.Float32bits(x.", f.GoName, ")")
-				g.P("	dst = append(dst, byte(b_", i, "), byte(b_", i, ">>8), byte(b_", i, ">>16), byte(b_", i, ">>24))")
+				g.P("\tif b_", i, " := math.Float32bits(x.", f.GoName, "); b_", i, " != 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		dst = append(dst, byte(b_", i, "), byte(b_", i, ">>8), byte(b_", i, ">>16), byte(b_", i, ">>24))")
+				g.P("\t}")
 			case protoreflect.DoubleKind:
-				g.P("	b_", i, " := math.Float64bits(x.", f.GoName, ")")
-				g.P("	dst = append(dst, byte(b_", i, "), byte(b_", i, ">>8), byte(b_", i, ">>16), byte(b_", i, ">>24), byte(b_", i, ">>32), byte(b_", i, ">>40), byte(b_", i, ">>48), byte(b_", i, ">>56))")
+				g.P("\tif b_", i, " := math.Float64bits(x.", f.GoName, "); b_", i, " != 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		dst = append(dst, byte(b_", i, "), byte(b_", i, ">>8), byte(b_", i, ">>16), byte(b_", i, ">>24), byte(b_", i, ">>32), byte(b_", i, ">>40), byte(b_", i, ">>48), byte(b_", i, ">>56))")
+				g.P("\t}")
 			case protoreflect.StringKind, protoreflect.BytesKind:
-				g.P("	dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
-				g.P("	dst = append(dst, x.", f.GoName, "...)")
+				g.P("\tif len(x.", f.GoName, ") > 0 {")
+				emitConstTag(g, "dst", rawTag)
+				g.P("		dst = wire.AppendVarint(dst, uint64(len(x.", f.GoName, ")))")
+				g.P("		dst = append(dst, x.", f.GoName, "...)")
+				g.P("\t}")
 			}
 		}
 		g.P("	return dst")
@@ -1746,12 +1790,25 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 		privName := "f_" + f.Desc.TextName()
 		g.P("	case ", fnum, ":")
 		if f.Desc.Kind() == protoreflect.BoolKind && !f.Desc.IsList() {
-			g.P("		if x.", privName, " { return wire.AppendVarint(b, ", (uint64(fnum)<<4)|uint64(wire.WireBoolTrue), ") }")
-			g.P("		return wire.AppendVarint(b, ", (uint64(fnum)<<4)|uint64(wire.WireBoolFalse), ")")
+			g.P("		if !x.", privName, " { return b }")
+			g.P("		return wire.AppendVarint(b, ", (uint64(fnum)<<4)|uint64(wire.WireBoolTrue), ")")
 			continue
 		}
 		if f.Desc.Kind() == protoreflect.MessageKind && !f.Desc.IsList() && !f.Desc.IsMap() {
 			g.P("		if x.", privName, " == nil { return b }")
+		} else if f.Desc.IsMap() || f.Desc.IsList() {
+			g.P("		if len(x.", privName, ") == 0 { return b }")
+		} else {
+			switch f.Desc.Kind() {
+			case protoreflect.StringKind, protoreflect.BytesKind:
+				g.P("		if len(x.", privName, ") == 0 { return b }")
+			case protoreflect.FloatKind:
+				g.P("		if math.Float32bits(x.", privName, ") == 0 { return b }")
+			case protoreflect.DoubleKind:
+				g.P("		if math.Float64bits(x.", privName, ") == 0 { return b }")
+			default:
+				g.P("		if x.", privName, " == 0 { return b }")
+			}
 		}
 
 		rawTag := (uint64(fnum) << 4) | uint64(wireTypeForField(f))
@@ -1795,7 +1852,7 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 				g.P("			if elem != nil {")
 				g.P("				b = elem.MarshalOmniBufAppend(b)")
 				g.P("			}")
-				g.P("			b = wire.BackpatchContainerLen(b, eLenPos)")
+				emitBackpatchSubmsgLen(g, "b", "eLenPos")
 				g.P("		}")
 				g.P("		return wire.BackpatchContainerLen(b, lenPos)")
 			}
@@ -1832,7 +1889,8 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 			g.P("		if x.", privName, " != nil {")
 			g.P("			b = x.", privName, ".MarshalOmniBufAppend(b)")
 			g.P("		}")
-			g.P("		return wire.BackpatchContainerLen(b, lenPos)")
+			emitBackpatchSubmsgLen(g, "b", "lenPos")
+			g.P("		return b")
 		}
 	}
 	g.P("	}")
@@ -1929,6 +1987,9 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 // The optimized encoder supports this explicit subset. Reject other
 // schemas at generation time; the descriptor-aware runtime supports more types.
 func validateGeneratedFile(file *protogen.File) error {
+	if file.Desc.Syntax() == protoreflect.Proto2 {
+		return fmt.Errorf("omnibuf: generated codecs do not support proto2 explicit presence in %s; use descriptor-aware omnibuf.Marshal/Unmarshal", file.Desc.Path())
+	}
 	for _, msg := range file.Messages {
 		for _, nm := range msg.Messages {
 			if !nm.Desc.IsMapEntry() {
@@ -1945,8 +2006,8 @@ func validateGeneratedFile(file *protogen.File) error {
 				}
 				return fmt.Errorf("omnibuf: generated codec unsupported map field %s; use descriptor-aware omnibuf.Marshal/Unmarshal", f.Desc.FullName())
 			}
-			if f.Message != nil && f.Message.GoIdent.GoImportPath != msg.GoIdent.GoImportPath {
-				return fmt.Errorf("omnibuf: generated codec cannot call external message %s; use omnibuf.Marshal", f.Desc.FullName())
+			if f.Message != nil && (f.Message.GoIdent.GoImportPath != msg.GoIdent.GoImportPath || f.Message.Desc.Syntax() != protoreflect.Proto3) {
+				return fmt.Errorf("omnibuf: generated codec cannot call external or non-proto3 message %s; use omnibuf.Marshal", f.Desc.FullName())
 			}
 			if f.Desc.IsList() {
 				switch f.Desc.Kind() {

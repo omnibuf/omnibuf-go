@@ -405,43 +405,43 @@ import (
 )
 
 type FlatBench struct {
-	Name     string  ` + "`" + `omnibuf:"1,name=name"` + "`" + `
-	BirthDay int64   ` + "`" + `omnibuf:"2,name=birth_day"` + "`" + `
-	Phone    string  ` + "`" + `omnibuf:"3,name=phone"` + "`" + `
-	Siblings int32   ` + "`" + `omnibuf:"4,name=siblings"` + "`" + `
-	Spouse   bool    ` + "`" + `omnibuf:"5,name=spouse"` + "`" + `
-	Money    float64 ` + "`" + `omnibuf:"6,name=money"` + "`" + `
+	Name     string  ` + "`" + `omnibuf:"1,name=name,omitempty"` + "`" + `
+	BirthDay int64   ` + "`" + `omnibuf:"2,name=birth_day,omitempty"` + "`" + `
+	Phone    string  ` + "`" + `omnibuf:"3,name=phone,omitempty"` + "`" + `
+	Siblings int32   ` + "`" + `omnibuf:"4,name=siblings,omitempty"` + "`" + `
+	Spouse   bool    ` + "`" + `omnibuf:"5,name=spouse,omitempty"` + "`" + `
+	Money    float64 ` + "`" + `omnibuf:"6,name=money,omitempty"` + "`" + `
 }
 
 type ConsecStrings struct {
-	A        string ` + "`" + `omnibuf:"1,name=a"` + "`" + `
-	B        string ` + "`" + `omnibuf:"2,name=b"` + "`" + `
-	Raw      []byte ` + "`" + `omnibuf:"3,name=raw"` + "`" + `
-	WideFlag bool   ` + "`" + `omnibuf:"20,name=wide_flag"` + "`" + `
+	A        string ` + "`" + `omnibuf:"1,name=a,omitempty"` + "`" + `
+	B        string ` + "`" + `omnibuf:"2,name=b,omitempty"` + "`" + `
+	Raw      []byte ` + "`" + `omnibuf:"3,name=raw,omitempty"` + "`" + `
+	WideFlag bool   ` + "`" + `omnibuf:"20,name=wide_flag,omitempty"` + "`" + `
 }
 
 type FixedOnly struct {
-	Id    uint64  ` + "`" + `omnibuf:"1,name=id,wire=fixed64"` + "`" + `
-	Score float32 ` + "`" + `omnibuf:"2,name=score"` + "`" + `
-	Ok    bool    ` + "`" + `omnibuf:"3,name=ok"` + "`" + `
+	Id    uint64  ` + "`" + `omnibuf:"1,name=id,wire=fixed64,omitempty"` + "`" + `
+	Score float32 ` + "`" + `omnibuf:"2,name=score,omitempty"` + "`" + `
+	Ok    bool    ` + "`" + `omnibuf:"3,name=ok,omitempty"` + "`" + `
 }
 
 type AllFlatTypes struct {
-	U32     uint32  ` + "`" + `omnibuf:"1,name=u32"` + "`" + `
-	U64     uint64  ` + "`" + `omnibuf:"2,name=u64"` + "`" + `
-	I32     int32   ` + "`" + `omnibuf:"3,name=i32"` + "`" + `
-	S32     int32   ` + "`" + `omnibuf:"4,name=s32"` + "`" + `
-	I64     int64   ` + "`" + `omnibuf:"5,name=i64"` + "`" + `
-	S64     int64   ` + "`" + `omnibuf:"6,name=s64"` + "`" + `
-	F32     uint32  ` + "`" + `omnibuf:"7,name=f32,wire=fixed32"` + "`" + `
-	Sf32    int32   ` + "`" + `omnibuf:"8,name=sf32,wire=sfixed32"` + "`" + `
-	F64     uint64  ` + "`" + `omnibuf:"9,name=f64,wire=fixed64"` + "`" + `
-	Sf64    int64   ` + "`" + `omnibuf:"10,name=sf64,wire=sfixed64"` + "`" + `
-	Fl      float32 ` + "`" + `omnibuf:"11,name=fl"` + "`" + `
-	Db      float64 ` + "`" + `omnibuf:"12,name=db"` + "`" + `
-	Flag    bool    ` + "`" + `omnibuf:"100,name=flag"` + "`" + `
-	Payload []byte  ` + "`" + `omnibuf:"200,name=payload"` + "`" + `
-	Label   string  ` + "`" + `omnibuf:"500,name=label"` + "`" + `
+	U32     uint32  ` + "`" + `omnibuf:"1,name=u32,omitempty"` + "`" + `
+	U64     uint64  ` + "`" + `omnibuf:"2,name=u64,omitempty"` + "`" + `
+	I32     int32   ` + "`" + `omnibuf:"3,name=i32,omitempty"` + "`" + `
+	S32     int32   ` + "`" + `omnibuf:"4,name=s32,omitempty"` + "`" + `
+	I64     int64   ` + "`" + `omnibuf:"5,name=i64,omitempty"` + "`" + `
+	S64     int64   ` + "`" + `omnibuf:"6,name=s64,omitempty"` + "`" + `
+	F32     uint32  ` + "`" + `omnibuf:"7,name=f32,wire=fixed32,omitempty"` + "`" + `
+	Sf32    int32   ` + "`" + `omnibuf:"8,name=sf32,wire=sfixed32,omitempty"` + "`" + `
+	F64     uint64  ` + "`" + `omnibuf:"9,name=f64,wire=fixed64,omitempty"` + "`" + `
+	Sf64    int64   ` + "`" + `omnibuf:"10,name=sf64,wire=sfixed64,omitempty"` + "`" + `
+	Fl      float32 ` + "`" + `omnibuf:"11,name=fl,omitempty"` + "`" + `
+	Db      float64 ` + "`" + `omnibuf:"12,name=db,omitempty"` + "`" + `
+	Flag    bool    ` + "`" + `omnibuf:"100,name=flag,omitempty"` + "`" + `
+	Payload []byte  ` + "`" + `omnibuf:"200,name=payload,omitempty"` + "`" + `
+	Label   string  ` + "`" + `omnibuf:"500,name=label,omitempty"` + "`" + `
 }
 
 func TestFlatScalarRoundTripAndEdgeCases(t *testing.T) {
@@ -652,6 +652,35 @@ func TestFlatScalarRoundTripAndEdgeCases(t *testing.T) {
 				t.Fatalf("AllFlatTypes[%d] mismatch(zc=%v):\ngot  %+v\nwant %+v", idx, zc, out, tc)
 			}
 		}
+	}
+
+	// Empty / all-zero flat scalar message encodes to 0 bytes and clears dirty target on decode.
+	emptyFB := FlatBench{}
+	if got := emptyFB.MarshalOmniBufAppend(nil); len(got) != 0 {
+		t.Fatalf("empty FlatBench encoded to %d bytes (%x), want 0", len(got), got)
+	}
+	dirtyFB := FlatBench{Name: "stale", BirthDay: 99, Phone: "stale", Siblings: 7, Spouse: true, Money: 1.5}
+	if err := dirtyFB.UnmarshalOmniBuf(nil, false); err != nil {
+		t.Fatalf("empty FlatBench unmarshal: %v", err)
+	}
+	if dirtyFB != emptyFB {
+		t.Fatalf("empty FlatBench did not clear dirty struct: got %+v", dirtyFB)
+	}
+
+	// Negative zero (-0.0) must be preserved on wire while +0.0 is omitted.
+	negZero := AllFlatTypes{Fl: float32(math.Copysign(0, -1)), Db: math.Copysign(0, -1)}
+	nzWire := negZero.MarshalOmniBufAppend(nil)
+	if len(nzWire) == 0 {
+		t.Fatal("negative zero float32/float64 unexpectedly omitted")
+	}
+	var nzOut AllFlatTypes
+	if err := nzOut.UnmarshalOmniBuf(nzWire, false); err != nil {
+		t.Fatalf("negZero unmarshal: %v", err)
+	}
+	if math.Float32bits(nzOut.Fl) != math.Float32bits(negZero.Fl) || math.Float64bits(nzOut.Db) != math.Float64bits(negZero.Db) {
+		t.Fatalf("negZero sign bits lost: got (%x, %x), want (%x, %x)",
+			math.Float32bits(nzOut.Fl), math.Float64bits(nzOut.Db),
+			math.Float32bits(negZero.Fl), math.Float64bits(negZero.Db))
 	}
 }
 `

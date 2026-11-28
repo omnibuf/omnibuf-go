@@ -14,14 +14,12 @@ import (
 	"github.com/omnibuf/omnibuf-go/wire"
 )
 
-// MinWireSizeOmniBuf returns a fast lower bound on the encoded OmniBuf byte size of AllTypesSubMsg.
+// MinWireSizeOmniBuf returns a fast inlineable lower bound on the variable-length encoded OmniBuf byte size of AllTypesSubMsg.
 func (x *AllTypesSubMsg) MinWireSizeOmniBuf(depth int) int {
 	if x == nil || depth > 8 {
 		return 0
 	}
-	total := 7
-	total += len(x.Label)
-	return total
+	return len(x.Label)
 }
 
 // MarshalOmniBufAppend encodes AllTypesSubMsg in a single forward pass using generated field tags.
@@ -30,7 +28,22 @@ func (x *AllTypesSubMsg) MarshalOmniBufAppend(dst []byte) []byte {
 	if maxNeed := 31 + len(x.Label); cap(dst)-pos >= maxNeed {
 		dst = dst[:pos+maxNeed]
 	} else {
-		need := 4 + wire.VarintSize(uint64(x.Id)) + wire.VarintSize(uint64(len(x.Label))) + len(x.Label) + wire.VarintSize(wire.EncodeZigZag(x.Score))
+		need := 0
+		if x.Id != 0 {
+			need += 1 + wire.VarintSize(uint64(x.Id))
+		}
+		if l := len(x.Label); l > 0 {
+			need += 1 + wire.VarintSize(uint64(l)) + l
+		}
+		if x.Flag {
+			need += 1
+		}
+		if x.Score != 0 {
+			need += 1 + wire.VarintSize(wire.EncodeZigZag(x.Score))
+		}
+		if need == 0 {
+			return dst
+		}
 		if cap(dst)-pos >= need {
 			dst = dst[:pos+need]
 		} else if pos == 0 {
@@ -41,19 +54,23 @@ func (x *AllTypesSubMsg) MarshalOmniBufAppend(dst []byte) []byte {
 			dst = next
 		}
 	}
-	dst[pos] = 0x21
-	pos = wire.PutVarintAt(dst, pos+1, uint64(x.Id))
-	dst[pos] = 0x55
-	pos = wire.PutVarintAt(dst, pos+1, uint64(len(x.Label)))
-	pos = wire.CopyStringAt(dst, pos, x.Label)
-	sp_2 := byte(0x65)
-	if x.Flag {
-		sp_2 = 0x67
+	if x.Id != 0 {
+		dst[pos] = 0x21
+		pos = wire.PutVarintAt(dst, pos+1, uint64(x.Id))
 	}
-	dst[pos] = sp_2
-	pos++
-	dst[pos] = 0x83
-	pos = wire.PutVarintAt(dst, pos+1, wire.EncodeZigZag(x.Score))
+	if l := len(x.Label); l > 0 {
+		dst[pos] = 0x55
+		pos = wire.PutVarintAt(dst, pos+1, uint64(l))
+		pos = wire.CopyStringAt(dst, pos, x.Label)
+	}
+	if x.Flag {
+		dst[pos] = 0x67
+		pos += 1
+	}
+	if x.Score != 0 {
+		dst[pos] = 0x83
+		pos = wire.PutVarintAt(dst, pos+1, wire.EncodeZigZag(x.Score))
+	}
 	return dst[:pos]
 }
 
@@ -128,44 +145,48 @@ func (x *AllTypesSubMsg) UnmarshalOmniBuf(data []byte, zeroCopy bool) error {
 }
 
 func (x *AllTypesSubMsg) unmarshalFlatFast(data []byte, zeroCopy bool) bool {
+	if len(data) == 0 {
+		_omnibufProtoState_AllTypesSubMsg.Reset(unsafe.Pointer(x), false)
+		x.Id = 0
+		x.Label = ""
+		x.Flag = false
+		x.Score = 0
+		return true
+	}
+	var f_0 uint32
+	var s_1 []byte
+	var f_2 bool
+	var f_3 int64
 	b := data
-	if len(b) < 7 {
-		return false
+	if len(b) >= 2 && b[0] == 0x21 {
+		v, vn := wire.DecodeVarint(b[1:])
+		if vn == 0 {
+			return false
+		}
+		f_0 = uint32(v)
+		b = b[1+vn:]
 	}
-	if b[0] != 0x21 {
-		return false
+	if len(b) >= 2 && b[0] == 0x55 {
+		sLen, sn := wire.DecodeVarint(b[1:])
+		if sn == 0 || sLen > uint64(len(b)-(1+sn)) {
+			return false
+		}
+		end := 1 + sn + int(sLen)
+		s_1 = b[1+sn : end]
+		b = b[end:]
 	}
-	b = b[1:]
-	v_0, vn_0 := wire.DecodeVarint(b)
-	if vn_0 == 0 || len(b)-vn_0 < 5 {
-		return false
+	if len(b) >= 1 && (b[0]&^2) == 0x65 {
+		f_2 = (b[0] & 2) != 0
+		b = b[1:]
 	}
-	b = b[vn_0:]
-	if b[0] != 0x55 {
-		return false
+	if len(b) >= 2 && b[0] == 0x83 {
+		v, vn := wire.DecodeVarint(b[1:])
+		if vn == 0 {
+			return false
+		}
+		f_3 = wire.DecodeZigZag(v)
+		b = b[1+vn:]
 	}
-	b = b[1:]
-	sLen_1, sn_1 := wire.DecodeVarint(b)
-	if sn_1 == 0 || len(b)-sn_1 < 3 || sLen_1 > uint64(len(b)-sn_1-3) {
-		return false
-	}
-	end_1 := sn_1 + int(sLen_1)
-	s_1 := b[sn_1:end_1]
-	b = b[end_1:]
-	if (b[0] &^ 2) != 0x65 {
-		return false
-	}
-	f_2 := (b[0] & 2) != 0
-	b = b[1:]
-	if b[0] != 0x83 {
-		return false
-	}
-	b = b[1:]
-	v_3, vn_3 := wire.DecodeVarint(b)
-	if vn_3 == 0 {
-		return false
-	}
-	b = b[vn_3:]
 	if len(b) != 0 {
 		return false
 	}
@@ -173,9 +194,9 @@ func (x *AllTypesSubMsg) unmarshalFlatFast(data []byte, zeroCopy bool) bool {
 		return false
 	}
 	_omnibufProtoState_AllTypesSubMsg.Reset(unsafe.Pointer(x), false)
-	x.Id = uint32(v_0)
+	x.Id = f_0
 	x.Flag = f_2
-	x.Score = wire.DecodeZigZag(v_3)
+	x.Score = f_3
 	x.Label = wire.DecodeStr(s_1, zeroCopy)
 	return true
 }
@@ -324,18 +345,27 @@ func (x *OpaqueAllTypesSubMsg) SetScore(v int64) { x.f_score = v; x.dirty |= (ui
 func (x *OpaqueAllTypesSubMsg) appendDirtyField(b []byte, fnum uint16) []byte {
 	switch fnum {
 	case 1:
+		if x.f_id == 0 {
+			return b
+		}
 		b = append(b, 0x21)
 		return wire.AppendVarint(b, uint64(x.f_id))
 	case 2:
+		if len(x.f_label) == 0 {
+			return b
+		}
 		b = append(b, 0x55)
 		b = wire.AppendVarint(b, uint64(len(x.f_label)))
 		return append(b, x.f_label...)
 	case 3:
-		if x.f_flag {
-			return wire.AppendVarint(b, 51)
+		if !x.f_flag {
+			return b
 		}
-		return wire.AppendVarint(b, 50)
+		return wire.AppendVarint(b, 51)
 	case 4:
+		if x.f_score == 0 {
+			return b
+		}
 		b = append(b, 0x83)
 		return wire.AppendVarint(b, wire.EncodeZigZag(x.f_score))
 	}
@@ -376,31 +406,21 @@ func (x *OpaqueAllTypesSubMsg) Marshal() ([]byte, error) {
 	return x.TryMarshalAppend(nil)
 }
 
-// MinWireSizeOmniBuf returns a fast lower bound on the encoded OmniBuf byte size of TestAllTypes.
+// MinWireSizeOmniBuf returns a fast inlineable lower bound on the variable-length encoded OmniBuf byte size of TestAllTypes.
 func (x *TestAllTypes) MinWireSizeOmniBuf(depth int) int {
 	if x == nil || depth > 8 {
 		return 0
 	}
-	total := 43
-	total += len(x.F6String)
-	total += len(x.F7Bytes)
+	total := len(x.F6String) + len(x.F7Bytes) + len(x.F10Uint32Arr) + len(x.F12MapStrUint)*4 + len(x.F20OverflowStr)
 	if x.F8SubMsg != nil {
-		total += 3 + x.F8SubMsg.MinWireSizeOmniBuf(depth+1)
+		total += 2 + x.F8SubMsg.MinWireSizeOmniBuf(depth+1)
 	}
-	if len(x.F9StringArr) > 0 {
-		total += 4
-		for _, s := range x.F9StringArr {
-			total += 1 + len(s)
-		}
+	for _, s := range x.F9StringArr {
+		total += 1 + len(s)
 	}
-	total += 3 + len(x.F10Uint32Arr)
-	if len(x.F11SubMsgArr) > 0 {
-		total += 4
-		for _, elem := range x.F11SubMsgArr {
-			total += 2 + elem.MinWireSizeOmniBuf(depth+1)
-		}
+	for _, elem := range x.F11SubMsgArr {
+		total += 2 + elem.MinWireSizeOmniBuf(depth+1)
 	}
-	total += len(x.F20OverflowStr)
 	return total
 }
 
@@ -408,27 +428,37 @@ func (x *TestAllTypes) MinWireSizeOmniBuf(depth int) int {
 func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 	if dst == nil {
 		minSize := x.MinWireSizeOmniBuf(0)
-		dst = make([]byte, 0, max(64, minSize+minSize/4))
+		dst = make([]byte, 0, max(32, minSize+minSize/4+16))
 	}
-	dst = append(dst, 0x21)
-	dst = wire.AppendVarint(dst, uint64(x.F1Uint32))
-	dst = append(dst, 0x41)
-	dst = wire.AppendVarint(dst, x.F2Uint64)
-	dst = append(dst, 0x63)
-	dst = wire.AppendVarint(dst, wire.EncodeZigZag(int64(x.F3Sint32)))
-	dst = append(dst, 0x83)
-	dst = wire.AppendVarint(dst, wire.EncodeZigZag(x.F4Sint64))
+	if x.F1Uint32 != 0 {
+		dst = append(dst, 0x21)
+		dst = wire.AppendVarint(dst, uint64(x.F1Uint32))
+	}
+	if x.F2Uint64 != 0 {
+		dst = append(dst, 0x41)
+		dst = wire.AppendVarint(dst, x.F2Uint64)
+	}
+	if x.F3Sint32 != 0 {
+		dst = append(dst, 0x63)
+		dst = wire.AppendVarint(dst, wire.EncodeZigZag(int64(x.F3Sint32)))
+	}
+	if x.F4Sint64 != 0 {
+		dst = append(dst, 0x83)
+		dst = wire.AppendVarint(dst, wire.EncodeZigZag(x.F4Sint64))
+	}
 	if x.F5Bool {
 		dst = append(dst, 0xa7)
-	} else {
-		dst = append(dst, 0xa5)
 	}
-	dst = append(dst, 0xd5)
-	dst = wire.AppendVarint(dst, uint64(len(x.F6String)))
-	dst = append(dst, x.F6String...)
-	dst = append(dst, 0xf7)
-	dst = wire.AppendVarint(dst, uint64(len(x.F7Bytes)))
-	dst = append(dst, x.F7Bytes...)
+	if len(x.F6String) > 0 {
+		dst = append(dst, 0xd5)
+		dst = wire.AppendVarint(dst, uint64(len(x.F6String)))
+		dst = append(dst, x.F6String...)
+	}
+	if len(x.F7Bytes) > 0 {
+		dst = append(dst, 0xf7)
+		dst = wire.AppendVarint(dst, uint64(len(x.F7Bytes)))
+		dst = append(dst, x.F7Bytes...)
+	}
 	if x.F8SubMsg != nil {
 		dst = append(dst, 0x32, 0x02)
 		lenPos_7 := len(dst)
@@ -439,106 +469,141 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 		} else {
 			dst = append(dst, 0, 0)
 			dst = x.F8SubMsg.MarshalOmniBufAppend(dst)
-			if d := len(dst) - lenPos_7; d <= 16385 {
+			if d := len(dst) - lenPos_7; d == 2 {
+				dst[lenPos_7] = 0x01
+				dst = dst[:lenPos_7+1]
+			} else if d <= 16385 {
 				binary.LittleEndian.PutUint16(dst[lenPos_7:], uint16(d<<2-6))
 			} else {
 				dst = wire.BackpatchContainerLen(dst, lenPos_7)
 			}
 		}
 	}
-	dst = append(dst, 0x76, 0x02)
-	arrMin_8 := 2
-	for _, s := range x.F9StringArr {
-		arrMin_8 += 1 + len(s)
-	}
-	lenPos_8 := len(dst)
-	if arrMin_8 > wire.Max2BContainerLen {
-		dst = append(dst, 0, 0, 0, 0, wire.WireString)
-	} else {
-		dst = append(dst, 0, 0, wire.WireString)
-	}
-	dst = wire.AppendVarint(dst, uint64(len(x.F9StringArr)))
-	for _, s := range x.F9StringArr {
-		dst = wire.AppendVarint(dst, uint64(len(s)))
-		dst = append(dst, s...)
-	}
-	if arrMin_8 > wire.Max2BContainerLen {
-		dst = wire.BackpatchContainerLen4(dst, lenPos_8)
-	} else {
-		if d := len(dst) - lenPos_8; d <= 16385 {
-			binary.LittleEndian.PutUint16(dst[lenPos_8:], uint16(d<<2-6))
-		} else {
-			dst = wire.BackpatchContainerLen(dst, lenPos_8)
+	if len(x.F9StringArr) > 0 {
+		dst = append(dst, 0x76, 0x02)
+		arrMin_8 := 2
+		for _, s := range x.F9StringArr {
+			arrMin_8 += 1 + len(s)
 		}
-	}
-	dst = append(dst, 0xb6, 0x02)
-	lenPos_9 := len(dst)
-	dst = append(dst, 0, 0, wire.WireUint)
-	dst = wire.AppendVarint(dst, uint64(len(x.F10Uint32Arr)))
-	for _, v := range x.F10Uint32Arr {
-		dst = wire.AppendVarint(dst, uint64(v))
-	}
-	if d := len(dst) - lenPos_9; d <= 16385 {
-		binary.LittleEndian.PutUint16(dst[lenPos_9:], uint16(d<<2-6))
-	} else {
-		dst = wire.BackpatchContainerLen(dst, lenPos_9)
-	}
-	dst = append(dst, 0xf6, 0x02)
-	arrMin_10 := 2
-	for _, elem := range x.F11SubMsgArr {
-		arrMin_10 += 2 + elem.MinWireSizeOmniBuf(0)
-	}
-	lenPos_10 := len(dst)
-	if arrMin_10 > wire.Max2BContainerLen {
-		dst = append(dst, 0, 0, 0, 0, wire.WireSubMsg)
-	} else {
-		dst = append(dst, 0, 0, wire.WireSubMsg)
-	}
-	dst = wire.AppendVarint(dst, uint64(len(x.F11SubMsgArr)))
-	for _, elem := range x.F11SubMsgArr {
-		eLenPos := len(dst)
-		if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {
-			dst = append(dst, 0, 0, 0, 0)
-			dst = elem.MarshalOmniBufAppend(dst)
-			dst = wire.BackpatchContainerLen4(dst, eLenPos)
+		lenPos_8 := len(dst)
+		if arrMin_8 > wire.Max2BContainerLen {
+			dst = append(dst, 0, 0, 0, 0, wire.WireString)
 		} else {
-			dst = append(dst, 0, 0)
-			if elem != nil {
-				dst = elem.MarshalOmniBufAppend(dst)
-			}
-			if d := len(dst) - eLenPos; d <= 16385 {
-				binary.LittleEndian.PutUint16(dst[eLenPos:], uint16(d<<2-6))
+			dst = append(dst, 0, 0, wire.WireString)
+		}
+		dst = wire.AppendVarint(dst, uint64(len(x.F9StringArr)))
+		for _, s := range x.F9StringArr {
+			dst = wire.AppendVarint(dst, uint64(len(s)))
+			dst = append(dst, s...)
+		}
+		if arrMin_8 > wire.Max2BContainerLen {
+			dst = wire.BackpatchContainerLen4(dst, lenPos_8)
+		} else {
+			if d := len(dst) - lenPos_8; d <= 16385 {
+				binary.LittleEndian.PutUint16(dst[lenPos_8:], uint16(d<<2-6))
 			} else {
-				dst = wire.BackpatchContainerLen(dst, eLenPos)
+				dst = wire.BackpatchContainerLen(dst, lenPos_8)
 			}
 		}
 	}
-	if arrMin_10 > wire.Max2BContainerLen {
-		dst = wire.BackpatchContainerLen4(dst, lenPos_10)
-	} else {
-		if d := len(dst) - lenPos_10; d <= 16385 {
-			binary.LittleEndian.PutUint16(dst[lenPos_10:], uint16(d<<2-6))
+	if len(x.F10Uint32Arr) > 0 {
+		dst = append(dst, 0xb6, 0x02)
+		lenPos_9 := len(dst)
+		dst = append(dst, 0, 0, wire.WireUint)
+		dst = wire.AppendVarint(dst, uint64(len(x.F10Uint32Arr)))
+		for _, v := range x.F10Uint32Arr {
+			dst = wire.AppendVarint(dst, uint64(v))
+		}
+		if d := len(dst) - lenPos_9; d <= 16385 {
+			binary.LittleEndian.PutUint16(dst[lenPos_9:], uint16(d<<2-6))
 		} else {
-			dst = wire.BackpatchContainerLen(dst, lenPos_10)
+			dst = wire.BackpatchContainerLen(dst, lenPos_9)
 		}
 	}
-	dst = append(dst, 0x3a, 0x03)
-	dst = wire.EncodeMapStringUint(dst, x.F12MapStrUint, true)
-	dst = append(dst, 0x62, 0x03)
-	b_12 := math.Float32bits(x.F13Float32)
-	dst = append(dst, byte(b_12), byte(b_12>>8), byte(b_12>>16), byte(b_12>>24))
-	dst = append(dst, 0xa6, 0x03)
-	b_13 := math.Float64bits(x.F14Float64)
-	dst = append(dst, byte(b_13), byte(b_13>>8), byte(b_13>>16), byte(b_13>>24), byte(b_13>>32), byte(b_13>>40), byte(b_13>>48), byte(b_13>>56))
-	dst = append(dst, 0xd2, 0x03)
-	b_14 := uint32(x.F15Fixed32)
-	dst = append(dst, byte(b_14), byte(b_14>>8), byte(b_14>>16), byte(b_14>>24))
-	dst = append(dst, 0x16, 0x04)
-	b_15 := uint64(x.F16Fixed64)
-	dst = append(dst, byte(b_15), byte(b_15>>8), byte(b_15>>16), byte(b_15>>24), byte(b_15>>32), byte(b_15>>40), byte(b_15>>48), byte(b_15>>56))
-	dst = append(dst, 0x2a, 0x05)
-	dst = wire.AppendVarint(dst, uint64(len(x.F20OverflowStr)))
-	dst = append(dst, x.F20OverflowStr...)
+	if len(x.F11SubMsgArr) > 0 {
+		dst = append(dst, 0xf6, 0x02)
+		arrMin_10 := 2
+		for _, elem := range x.F11SubMsgArr {
+			arrMin_10 += 2 + elem.MinWireSizeOmniBuf(0)
+		}
+		lenPos_10 := len(dst)
+		if arrMin_10 > wire.Max2BContainerLen {
+			dst = append(dst, 0, 0, 0, 0, wire.WireSubMsg)
+			dst = wire.AppendVarint(dst, uint64(len(x.F11SubMsgArr)))
+			for _, elem := range x.F11SubMsgArr {
+				eLenPos := len(dst)
+				if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {
+					dst = append(dst, 0, 0, 0, 0)
+					dst = elem.MarshalOmniBufAppend(dst)
+					dst = wire.BackpatchContainerLen4(dst, eLenPos)
+				} else {
+					dst = append(dst, 0, 0)
+					if elem != nil {
+						dst = elem.MarshalOmniBufAppend(dst)
+					}
+					if d := len(dst) - eLenPos; d == 2 {
+						dst[eLenPos] = 0x01
+						dst = dst[:eLenPos+1]
+					} else if d <= 16385 {
+						binary.LittleEndian.PutUint16(dst[eLenPos:], uint16(d<<2-6))
+					} else {
+						dst = wire.BackpatchContainerLen(dst, eLenPos)
+					}
+				}
+			}
+			dst = wire.BackpatchContainerLen4(dst, lenPos_10)
+		} else {
+			dst = append(dst, 0, 0, wire.WireSubMsg)
+			dst = wire.AppendVarint(dst, uint64(len(x.F11SubMsgArr)))
+			for _, elem := range x.F11SubMsgArr {
+				eLenPos := len(dst)
+				dst = append(dst, 0, 0)
+				if elem != nil {
+					dst = elem.MarshalOmniBufAppend(dst)
+				}
+				if d := len(dst) - eLenPos; d == 2 {
+					dst[eLenPos] = 0x01
+					dst = dst[:eLenPos+1]
+				} else if d <= 16385 {
+					binary.LittleEndian.PutUint16(dst[eLenPos:], uint16(d<<2-6))
+				} else {
+					dst = wire.BackpatchContainerLen(dst, eLenPos)
+				}
+			}
+			if d := len(dst) - lenPos_10; d <= 16385 {
+				binary.LittleEndian.PutUint16(dst[lenPos_10:], uint16(d<<2-6))
+			} else {
+				dst = wire.BackpatchContainerLen(dst, lenPos_10)
+			}
+		}
+	}
+	if len(x.F12MapStrUint) > 0 {
+		dst = append(dst, 0x3a, 0x03)
+		dst = wire.EncodeMapStringUint(dst, x.F12MapStrUint, true)
+	}
+	if b_12 := math.Float32bits(x.F13Float32); b_12 != 0 {
+		dst = append(dst, 0x62, 0x03)
+		dst = append(dst, byte(b_12), byte(b_12>>8), byte(b_12>>16), byte(b_12>>24))
+	}
+	if b_13 := math.Float64bits(x.F14Float64); b_13 != 0 {
+		dst = append(dst, 0xa6, 0x03)
+		dst = append(dst, byte(b_13), byte(b_13>>8), byte(b_13>>16), byte(b_13>>24), byte(b_13>>32), byte(b_13>>40), byte(b_13>>48), byte(b_13>>56))
+	}
+	if x.F15Fixed32 != 0 {
+		dst = append(dst, 0xd2, 0x03)
+		b_14 := uint32(x.F15Fixed32)
+		dst = append(dst, byte(b_14), byte(b_14>>8), byte(b_14>>16), byte(b_14>>24))
+	}
+	if x.F16Fixed64 != 0 {
+		dst = append(dst, 0x16, 0x04)
+		b_15 := uint64(x.F16Fixed64)
+		dst = append(dst, byte(b_15), byte(b_15>>8), byte(b_15>>16), byte(b_15>>24), byte(b_15>>32), byte(b_15>>40), byte(b_15>>48), byte(b_15>>56))
+	}
+	if len(x.F20OverflowStr) > 0 {
+		dst = append(dst, 0x2a, 0x05)
+		dst = wire.AppendVarint(dst, uint64(len(x.F20OverflowStr)))
+		dst = append(dst, x.F20OverflowStr...)
+	}
 	return dst
 }
 
@@ -1350,27 +1415,45 @@ func (x *OpaqueTestAllTypes) SetF20OverflowStr(v string) {
 func (x *OpaqueTestAllTypes) appendDirtyField(b []byte, fnum uint16) []byte {
 	switch fnum {
 	case 1:
+		if x.f_f1_uint32 == 0 {
+			return b
+		}
 		b = append(b, 0x21)
 		return wire.AppendVarint(b, uint64(x.f_f1_uint32))
 	case 2:
+		if x.f_f2_uint64 == 0 {
+			return b
+		}
 		b = append(b, 0x41)
 		return wire.AppendVarint(b, x.f_f2_uint64)
 	case 3:
+		if x.f_f3_sint32 == 0 {
+			return b
+		}
 		b = append(b, 0x63)
 		return wire.AppendVarint(b, wire.EncodeZigZag(int64(x.f_f3_sint32)))
 	case 4:
+		if x.f_f4_sint64 == 0 {
+			return b
+		}
 		b = append(b, 0x83)
 		return wire.AppendVarint(b, wire.EncodeZigZag(x.f_f4_sint64))
 	case 5:
-		if x.f_f5_bool {
-			return wire.AppendVarint(b, 83)
+		if !x.f_f5_bool {
+			return b
 		}
-		return wire.AppendVarint(b, 82)
+		return wire.AppendVarint(b, 83)
 	case 6:
+		if len(x.f_f6_string) == 0 {
+			return b
+		}
 		b = append(b, 0xd5)
 		b = wire.AppendVarint(b, uint64(len(x.f_f6_string)))
 		return append(b, x.f_f6_string...)
 	case 7:
+		if len(x.f_f7_bytes) == 0 {
+			return b
+		}
 		b = append(b, 0xf7)
 		b = wire.AppendVarint(b, uint64(len(x.f_f7_bytes)))
 		return append(b, x.f_f7_bytes...)
@@ -1384,14 +1467,31 @@ func (x *OpaqueTestAllTypes) appendDirtyField(b []byte, fnum uint16) []byte {
 		if x.f_f8_sub_msg != nil {
 			b = x.f_f8_sub_msg.MarshalOmniBufAppend(b)
 		}
-		return wire.BackpatchContainerLen(b, lenPos)
+		if d := len(b) - lenPos; d == 2 {
+			b[lenPos] = 0x01
+			b = b[:lenPos+1]
+		} else if d <= 16385 {
+			binary.LittleEndian.PutUint16(b[lenPos:], uint16(d<<2-6))
+		} else {
+			b = wire.BackpatchContainerLen(b, lenPos)
+		}
+		return b
 	case 9:
+		if len(x.f_f9_string_arr) == 0 {
+			return b
+		}
 		b = append(b, 0x76, 0x02)
 		return wire.EncodeStringArr(b, x.f_f9_string_arr)
 	case 10:
+		if len(x.f_f10_uint32_arr) == 0 {
+			return b
+		}
 		b = append(b, 0xb6, 0x02)
 		return wire.EncodeUintArr(b, x.f_f10_uint32_arr)
 	case 11:
+		if len(x.f_f11_sub_msg_arr) == 0 {
+			return b
+		}
 		b = append(b, 0xf6, 0x02)
 		lenPos := len(b)
 		b = append(b, 0, 0, wire.WireSubMsg)
@@ -1402,29 +1502,54 @@ func (x *OpaqueTestAllTypes) appendDirtyField(b []byte, fnum uint16) []byte {
 			if elem != nil {
 				b = elem.MarshalOmniBufAppend(b)
 			}
-			b = wire.BackpatchContainerLen(b, eLenPos)
+			if d := len(b) - eLenPos; d == 2 {
+				b[eLenPos] = 0x01
+				b = b[:eLenPos+1]
+			} else if d <= 16385 {
+				binary.LittleEndian.PutUint16(b[eLenPos:], uint16(d<<2-6))
+			} else {
+				b = wire.BackpatchContainerLen(b, eLenPos)
+			}
 		}
 		return wire.BackpatchContainerLen(b, lenPos)
 	case 12:
+		if len(x.f_f12_map_str_uint) == 0 {
+			return b
+		}
 		b = append(b, 0x3a, 0x03)
 		return wire.EncodeMapStringUint(b, x.f_f12_map_str_uint, true)
 	case 13:
+		if math.Float32bits(x.f_f13_float32) == 0 {
+			return b
+		}
 		b = append(b, 0x62, 0x03)
 		v := math.Float32bits(x.f_f13_float32)
 		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
 	case 14:
+		if math.Float64bits(x.f_f14_float64) == 0 {
+			return b
+		}
 		b = append(b, 0xa6, 0x03)
 		v := math.Float64bits(x.f_f14_float64)
 		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))
 	case 15:
+		if x.f_f15_fixed32 == 0 {
+			return b
+		}
 		b = append(b, 0xd2, 0x03)
 		v := uint32(x.f_f15_fixed32)
 		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
 	case 16:
+		if x.f_f16_fixed64 == 0 {
+			return b
+		}
 		b = append(b, 0x16, 0x04)
 		v := uint64(x.f_f16_fixed64)
 		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))
 	case 20:
+		if len(x.f_f20_overflow_str) == 0 {
+			return b
+		}
 		b = append(b, 0x2a, 0x05)
 		b = wire.AppendVarint(b, uint64(len(x.f_f20_overflow_str)))
 		return append(b, x.f_f20_overflow_str...)

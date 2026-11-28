@@ -178,7 +178,7 @@ func buildRows(metrics map[string]parsedMetric, specs []rowSpec) []BenchRow {
 
 func buildReport(goos, goarch, cpu string, metrics map[string]parsedMetric) BenchReport {
 	encodeSpecs := []rowSpec{
-		{benchKey: "BenchmarkPlugin_Marshal_PBStruct_ReuseBuf", label: "OmniBuf (Generated)", wireBytes: 366, highlight: true, baseline: true},
+		{benchKey: "BenchmarkPlugin_Marshal_PBStruct_ReuseBuf", label: "OmniBuf (Generated)", wireBytes: 365, highlight: true, baseline: true},
 		{benchKey: "BenchmarkVTProto_MarshalToVT_ReuseBuf", label: "Protobuf (vtprotobuf)", wireBytes: 341},
 		{benchKey: "BenchmarkTable_Marshal_ValueStruct_ReuseBuf", label: "OmniBuf (Go Struct Tags)", wireBytes: 366, highlight: true},
 		{benchKey: "BenchmarkMarshal_Avro", label: "Avro (Raw Binary)", wireBytes: 313},
@@ -228,7 +228,7 @@ func buildReport(goos, goarch, cpu string, metrics map[string]parsedMetric) Benc
 	}
 
 	encodeNestedShiftSpecs := []rowSpec{
-		{benchKey: "BenchmarkLargeNested_OmniBuf_Generated", label: "OmniBuf (Generated)", wireBytes: 39256, highlight: true, baseline: true},
+		{benchKey: "BenchmarkLargeNested_OmniBuf_Generated", label: "OmniBuf (Generated)", wireBytes: 39255, highlight: true, baseline: true},
 		{benchKey: "BenchmarkLargeNested_VTProto", label: "Protobuf (vtprotobuf)", wireBytes: 39227},
 		{benchKey: "BenchmarkLargeNested_OmniBuf_StructTags", label: "OmniBuf (Go Struct Tags)", wireBytes: 39256, highlight: true},
 		{benchKey: "BenchmarkLargeNested_Avro", label: "Avro (Raw Binary)", wireBytes: 39196},

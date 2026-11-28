@@ -181,8 +181,8 @@ func TestStressBenchmarkWorkloadsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Marshal(large): %v", err)
 	}
-	if len(obGen) != len(obTag) {
-		t.Fatalf("len(obGen)=%d != len(obTag)=%d", len(obGen), len(obTag))
+	if len(obGen) != len(obTag)-1 {
+		t.Fatalf("len(obGen)=%d != len(obTag)-1=%d", len(obGen), len(obTag)-1)
 	}
 	var decLarge PeerUpdate
 	if err := ob.Unmarshal(obGen, &decLarge); err != nil || !reflect.DeepEqual(decLarge, large) {

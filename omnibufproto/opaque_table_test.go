@@ -117,11 +117,18 @@ func TestPluginGeneratedPBCodecsAndOpaqueAPI(t *testing.T) {
 	orig := SamplePeerUpdate()
 	pbIn := SamplePBPeerUpdate(&orig)
 
-	// 1. Test plugin-generated (*pb.PeerUpdate).MarshalOmniBufAppend
+	// 1. Test plugin-generated (*pb.PeerUpdate).MarshalOmniBufAppend (omits proto3 false bool on Neighbors[3])
 	pluginBytes := pbIn.MarshalOmniBufAppend(nil)
 	wantBytes := EncodePeerOmniBufDirect(nil, &orig)
-	if !reflect.DeepEqual(pluginBytes, wantBytes) {
-		t.Fatalf("plugin MarshalOmniBufAppend mismatch:\ngot  (%dB): %x\nwant (%dB): %x", len(pluginBytes), pluginBytes, len(wantBytes), wantBytes)
+	if len(pluginBytes) != len(wantBytes)-1 {
+		t.Fatalf("plugin MarshalOmniBufAppend len = %d B, want %d B (omitting false bool)", len(pluginBytes), len(wantBytes)-1)
+	}
+	var decodedFromPlugin PeerUpdate
+	if err := DecodePeerOmniBufInto(pluginBytes, &decodedFromPlugin, false); err != nil {
+		t.Fatalf("DecodePeerOmniBufInto(pluginBytes) failed: %v", err)
+	}
+	if !reflect.DeepEqual(decodedFromPlugin, orig) {
+		t.Fatalf("plugin bytes decode mismatch:\ngot:  %#v\nwant: %#v", decodedFromPlugin, orig)
 	}
 
 	// 2. Test plugin-generated (*pb.PeerUpdate).UnmarshalOmniBuf

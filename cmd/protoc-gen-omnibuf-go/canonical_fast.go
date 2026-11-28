@@ -48,27 +48,17 @@ func isCanonicalFastMessage(orderedFields []*protogen.Field) bool {
 	return true
 }
 
-func canonicalMinFieldSize(f *protogen.Field) int {
-	if !f.Desc.IsList() && f.Desc.Kind() != protoreflect.MessageKind {
-		return flatMinFieldSize(f)
-	}
-	fnum := uint16(f.Desc.Number())
-	if f.Desc.IsList() {
-		// tag + container byteLen varint (>=1) + elem wireType (1) + count varint (>=1)
-		return len(flatTagBytes(fnum, wire.WireArray)) + 3
-	}
-	// Singular submessage: tag + byteLen varint (>=1)
-	return len(flatTagBytes(fnum, wire.WireSubMsg)) + 1
-}
-
 // emitCanonicalFastUnmarshal emits a two-phase canonical-order UnmarshalOmniBuf for
 // structured messages (scalars + supported arrays + submessages):
-//   - Phase 1 validates all top-level tags, container headers, counts, bounds, exact EOF,
-//     and 7-bit ASCII on singular strings and string arrays without mutating x. Any
-//     mismatch, omission, extra/out-of-order field, Field #0, or non-ASCII byte falls
-//     back cleanly to decodeOmniBuf with x untouched.
-//   - Phase 2 resets proto state once and commits scalars, tight array loops, and
-//     submessages (routing flat-scalar children directly through unmarshalFlatFast).
+//   - Phase 1 scans ascending fields optionally (supporting both fully-populated and
+//     arbitrarily sparse proto3 messages), validating all top-level tags, container
+//     headers, counts, bounds, exact EOF, and 7-bit ASCII on singular strings and
+//     string arrays without mutating x. Any out-of-order, duplicated, unknown, or
+//     Field #0 tag, or non-ASCII byte, falls back cleanly to decodeOmniBuf with x untouched.
+//   - Phase 2 resets proto state once, commits scalars (zeroing omitted ones), skips
+//     omitted arrays/submessages on fresh structs (clearing stale values on reuse), and
+//     runs tight array loops and submessage decoders (routing flat-scalar children
+//     directly through unmarshalFlatFast).
 func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message, orderedFields []*protogen.Field) {
 	typeName := msg.GoIdent.GoName
 
@@ -76,19 +66,6 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 	g.P("func (x *", typeName, ") UnmarshalOmniBuf(data []byte, zeroCopy bool) error {")
 	g.P("	if x == nil {")
 	g.P(`		return fmt.Errorf("omnibuf: Unmarshal requires non-nil pointer")`)
-	g.P("	}")
-
-	remMin := make([]int, len(orderedFields))
-	running := 0
-	for i := len(orderedFields) - 1; i >= 0; i-- {
-		remMin[i] = running
-		running += canonicalMinFieldSize(orderedFields[i])
-	}
-	totalMin := running
-
-	g.P("	b := data")
-	g.P("	if len(b) < ", totalMin, " {")
-	g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
 	g.P("	}")
 
 	type fieldRef struct {
@@ -101,53 +78,82 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 	var scalarAssigns []string
 	var complexFields []fieldRef
 
+	// Declare zero-initialized locals so omitted fields reset cleanly on commit.
+	for i, f := range orderedFields {
+		if f.Desc.IsList() {
+			g.P("	var body_", i, " []byte")
+			g.P("	var cu_", i, " uint64")
+			g.P("	var cn_", i, " int")
+			g.P("	var has_", i, " bool")
+			continue
+		}
+		switch f.Desc.Kind() {
+		case protoreflect.BoolKind:
+			g.P("	var f_", i, " bool")
+		case protoreflect.Uint32Kind, protoreflect.Fixed32Kind:
+			g.P("	var f_", i, " uint32")
+		case protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+			g.P("	var f_", i, " uint64")
+		case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind:
+			g.P("	var f_", i, " int32")
+		case protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
+			g.P("	var f_", i, " int64")
+		case protoreflect.FloatKind:
+			g.P("	var f_", i, " float32")
+		case protoreflect.DoubleKind:
+			g.P("	var f_", i, " float64")
+		case protoreflect.StringKind:
+			g.P("	var s_", i, " []byte")
+		case protoreflect.BytesKind:
+			g.P("	var b_", i, " []byte")
+		case protoreflect.MessageKind:
+			g.P("	var sub_", i, " []byte")
+			g.P("	var has_", i, " bool")
+		}
+	}
+
 	// Phase 1: Pure read-only validation and container slicing.
+	g.P("	b := data")
+	g.P("	if len(b) == 0 {")
+	g.P("		goto commit")
+	g.P("	}")
+
 	for i, f := range orderedFields {
 		fnum := uint16(f.Desc.Number())
-		rem := remMin[i]
+		lastField := i == len(orderedFields)-1
 
 		if !f.Desc.IsList() && f.Desc.Kind() == protoreflect.BoolKind {
 			tb := flatTagBytes(fnum, wire.WireBoolFalse)
 			if len(tb) == 1 {
-				g.P(fmt.Sprintf("	if (b[0]&^2) != 0x%02x {", tb[0]))
-				g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
-				g.P("	}")
-				g.P("	f_", i, " := (b[0] & 2) != 0")
-				g.P("	b = b[1:]")
+				g.P(fmt.Sprintf("	if len(b) >= 1 && (b[0]&^2) == 0x%02x {", tb[0]))
+				g.P("		f_", i, " = (b[0] & 2) != 0")
+				g.P("		b = b[1:]")
 			} else {
-				g.P(fmt.Sprintf("	if (b[0]&^4) != 0x%02x || b[1] != 0x%02x {", tb[0], tb[1]))
-				g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
-				g.P("	}")
-				g.P("	f_", i, " := (b[0] & 4) != 0")
-				g.P("	b = b[2:]")
+				g.P(fmt.Sprintf("	if len(b) >= 2 && (b[0]&^4) == 0x%02x && b[1] == 0x%02x {", tb[0], tb[1]))
+				g.P("		f_", i, " = (b[0] & 4) != 0")
+				g.P("		b = b[2:]")
 			}
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
+			g.P("	}")
 			scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = f_%d", f.GoName, i))
 			continue
 		}
 
 		tb := flatTagBytes(fnum, wireTypeForField(f))
-		var tagConds []string
-		for ti, bByte := range tb {
-			tagConds = append(tagConds, fmt.Sprintf("b[%d] != 0x%02x", ti, bByte))
+		tl := len(tb)
+		tagMatch := func(minBytes int) string {
+			conds := []string{fmt.Sprintf("len(b) >= %d", minBytes)}
+			for ti, bByte := range tb {
+				conds = append(conds, fmt.Sprintf("b[%d] == 0x%02x", ti, bByte))
+			}
+			return strings.Join(conds, " && ")
 		}
-		g.P("	if ", strings.Join(tagConds, " || "), " {")
-		g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
-		g.P("	}")
-		g.P("	b = b[", len(tb), ":]")
 
 		if f.Desc.IsList() {
-			g.P("	aLen_", i, ", an_", i, " := wire.DecodeVarint(b)")
-			if rem > 0 {
-				g.P("	if an_", i, " == 0 || len(b)-an_", i, " < ", rem, " || aLen_", i, " > uint64(len(b)-an_", i, "-", rem, ") {")
-			} else {
-				g.P("	if an_", i, " == 0 || aLen_", i, " > uint64(len(b)-an_", i, ") {")
-			}
-			g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
-			g.P("	}")
-			g.P("	end_", i, " := an_", i, " + int(aLen_", i, ")")
-			g.P("	body_", i, " := b[an_", i, ":end_", i, "]")
-			g.P("	b = b[end_", i, ":]")
-
 			var elemWT string
 			switch f.Desc.Kind() {
 			case protoreflect.StringKind:
@@ -157,12 +163,27 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 			case protoreflect.MessageKind:
 				elemWT = "wire.WireSubMsg"
 			}
-			g.P("	if len(body_", i, ") < 2 || body_", i, "[0] != ", elemWT, " {")
-			g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
-			g.P("	}")
-			g.P("	cu_", i, ", cn_", i, " := wire.DecodeVarint(body_", i, "[1:])")
-			g.P("	if cn_", i, " == 0 || cu_", i, " > uint64(len(body_", i, ")-(1+cn_", i, ")) {")
-			g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
+			g.P("	if ", tagMatch(tl+3), " {")
+			g.P("		aLen, an := wire.DecodeVarint(b[", tl, ":])")
+			g.P("		if an == 0 || aLen > uint64(len(b)-(", tl, "+an)) {")
+			g.P("			return x.decodeOmniBuf(data, zeroCopy, 0, false)")
+			g.P("		}")
+			g.P("		end := ", tl, " + an + int(aLen)")
+			g.P("		body := b[", tl, "+an:end]")
+			g.P("		if len(body) < 2 || body[0] != ", elemWT, " {")
+			g.P("			return x.decodeOmniBuf(data, zeroCopy, 0, false)")
+			g.P("		}")
+			g.P("		cu, cn := wire.DecodeVarint(body[1:])")
+			g.P("		if cn == 0 || cu > uint64(len(body)-(1+cn)) {")
+			g.P("			return x.decodeOmniBuf(data, zeroCopy, 0, false)")
+			g.P("		}")
+			g.P("		body_", i, ", cu_", i, ", cn_", i, ", has_", i, " = body, cu, cn, true")
+			g.P("		b = b[end:]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
 			g.P("	}")
 			if f.Desc.Kind() == protoreflect.StringKind {
 				asciiSlices = append(asciiSlices, fmt.Sprintf("body_%d", i))
@@ -175,88 +196,143 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 		case protoreflect.Uint32Kind, protoreflect.Uint64Kind,
 			protoreflect.Int32Kind, protoreflect.Sint32Kind,
 			protoreflect.Int64Kind, protoreflect.Sint64Kind:
-			g.P("	v_", i, ", vn_", i, " := wire.DecodeVarint(b)")
-			if rem > 0 {
-				g.P("	if vn_", i, " == 0 || len(b)-vn_", i, " < ", rem, " {")
-			} else {
-				g.P("	if vn_", i, " == 0 {")
-			}
-			g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
-			g.P("	}")
-			g.P("	b = b[vn_", i, ":]")
+			g.P("	if ", tagMatch(tl+1), " {")
+			g.P("		v, vn := wire.DecodeVarint(b[", tl, ":])")
+			g.P("		if vn == 0 {")
+			g.P("			return x.decodeOmniBuf(data, zeroCopy, 0, false)")
+			g.P("		}")
 			switch f.Desc.Kind() {
 			case protoreflect.Uint32Kind:
-				scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = uint32(v_%d)", f.GoName, i))
+				g.P("		f_", i, " = uint32(v)")
 			case protoreflect.Uint64Kind:
-				scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = v_%d", f.GoName, i))
+				g.P("		f_", i, " = v")
 			case protoreflect.Int32Kind, protoreflect.Sint32Kind:
-				scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = int32(wire.DecodeZigZag(v_%d))", f.GoName, i))
+				g.P("		f_", i, " = int32(wire.DecodeZigZag(v))")
 			case protoreflect.Int64Kind, protoreflect.Sint64Kind:
-				scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = wire.DecodeZigZag(v_%d)", f.GoName, i))
+				g.P("		f_", i, " = wire.DecodeZigZag(v)")
 			}
+			g.P("		b = b[", tl, "+vn:]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
+			g.P("	}")
+			scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = f_%d", f.GoName, i))
 		case protoreflect.Fixed32Kind:
-			g.P("	f_", i, " := binary.LittleEndian.Uint32(b)")
-			g.P("	b = b[4:]")
+			g.P("	if ", tagMatch(tl+4), " {")
+			g.P("		f_", i, " = binary.LittleEndian.Uint32(b[", tl, ":])")
+			g.P("		b = b[", tl+4, ":]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
+			g.P("	}")
 			scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = f_%d", f.GoName, i))
 		case protoreflect.Sfixed32Kind:
-			g.P("	f_", i, " := int32(binary.LittleEndian.Uint32(b))")
-			g.P("	b = b[4:]")
+			g.P("	if ", tagMatch(tl+4), " {")
+			g.P("		f_", i, " = int32(binary.LittleEndian.Uint32(b[", tl, ":]))")
+			g.P("		b = b[", tl+4, ":]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
+			g.P("	}")
 			scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = f_%d", f.GoName, i))
 		case protoreflect.FloatKind:
-			g.P("	f_", i, " := math.Float32frombits(binary.LittleEndian.Uint32(b))")
-			g.P("	b = b[4:]")
+			g.P("	if ", tagMatch(tl+4), " {")
+			g.P("		f_", i, " = math.Float32frombits(binary.LittleEndian.Uint32(b[", tl, ":]))")
+			g.P("		b = b[", tl+4, ":]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
+			g.P("	}")
 			scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = f_%d", f.GoName, i))
 		case protoreflect.Fixed64Kind:
-			g.P("	f_", i, " := binary.LittleEndian.Uint64(b)")
-			g.P("	b = b[8:]")
+			g.P("	if ", tagMatch(tl+8), " {")
+			g.P("		f_", i, " = binary.LittleEndian.Uint64(b[", tl, ":])")
+			g.P("		b = b[", tl+8, ":]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
+			g.P("	}")
 			scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = f_%d", f.GoName, i))
 		case protoreflect.Sfixed64Kind:
-			g.P("	f_", i, " := int64(binary.LittleEndian.Uint64(b))")
-			g.P("	b = b[8:]")
+			g.P("	if ", tagMatch(tl+8), " {")
+			g.P("		f_", i, " = int64(binary.LittleEndian.Uint64(b[", tl, ":]))")
+			g.P("		b = b[", tl+8, ":]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
+			g.P("	}")
 			scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = f_%d", f.GoName, i))
 		case protoreflect.DoubleKind:
-			g.P("	f_", i, " := math.Float64frombits(binary.LittleEndian.Uint64(b))")
-			g.P("	b = b[8:]")
+			g.P("	if ", tagMatch(tl+8), " {")
+			g.P("		f_", i, " = math.Float64frombits(binary.LittleEndian.Uint64(b[", tl, ":]))")
+			g.P("		b = b[", tl+8, ":]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
+			}
+			g.P("	}")
 			scalarAssigns = append(scalarAssigns, fmt.Sprintf("x.%s = f_%d", f.GoName, i))
 		case protoreflect.StringKind:
-			g.P("	sLen_", i, ", sn_", i, " := wire.DecodeVarint(b)")
-			if rem > 0 {
-				g.P("	if sn_", i, " == 0 || len(b)-sn_", i, " < ", rem, " || sLen_", i, " > uint64(len(b)-sn_", i, "-", rem, ") {")
-			} else {
-				g.P("	if sn_", i, " == 0 || sLen_", i, " > uint64(len(b)-sn_", i, ") {")
+			g.P("	if ", tagMatch(tl+1), " {")
+			g.P("		sLen, sn := wire.DecodeVarint(b[", tl, ":])")
+			g.P("		if sn == 0 || sLen > uint64(len(b)-(", tl, "+sn)) {")
+			g.P("			return x.decodeOmniBuf(data, zeroCopy, 0, false)")
+			g.P("		}")
+			g.P("		end := ", tl, " + sn + int(sLen)")
+			g.P("		s_", i, " = b[", tl, "+sn:end]")
+			g.P("		b = b[end:]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
 			}
-			g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
 			g.P("	}")
-			g.P("	end_", i, " := sn_", i, " + int(sLen_", i, ")")
-			g.P("	s_", i, " := b[sn_", i, ":end_", i, "]")
-			g.P("	b = b[end_", i, ":]")
 			asciiSlices = append(asciiSlices, fmt.Sprintf("s_%d", i))
 			strFields = append(strFields, fieldRef{idx: i, field: f})
 		case protoreflect.BytesKind:
-			g.P("	bLen_", i, ", bn_", i, " := wire.DecodeVarint(b)")
-			if rem > 0 {
-				g.P("	if bn_", i, " == 0 || len(b)-bn_", i, " < ", rem, " || bLen_", i, " > uint64(len(b)-bn_", i, "-", rem, ") {")
-			} else {
-				g.P("	if bn_", i, " == 0 || bLen_", i, " > uint64(len(b)-bn_", i, ") {")
+			g.P("	if ", tagMatch(tl+1), " {")
+			g.P("		bLen, bn := wire.DecodeVarint(b[", tl, ":])")
+			g.P("		if bn == 0 || bLen > uint64(len(b)-(", tl, "+bn)) {")
+			g.P("			return x.decodeOmniBuf(data, zeroCopy, 0, false)")
+			g.P("		}")
+			g.P("		end := ", tl, " + bn + int(bLen)")
+			g.P("		b_", i, " = b[", tl, "+bn:end:end]")
+			g.P("		b = b[end:]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
 			}
-			g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
 			g.P("	}")
-			g.P("	end_", i, " := bn_", i, " + int(bLen_", i, ")")
-			g.P("	b_", i, " := b[bn_", i, ":end_", i, ":end_", i, "]")
-			g.P("	b = b[end_", i, ":]")
 			bytesFields = append(bytesFields, fieldRef{idx: i, field: f})
 		case protoreflect.MessageKind:
-			g.P("	subLen_", i, ", sn_", i, " := wire.DecodeVarint(b)")
-			if rem > 0 {
-				g.P("	if sn_", i, " == 0 || len(b)-sn_", i, " < ", rem, " || subLen_", i, " > uint64(len(b)-sn_", i, "-", rem, ") {")
-			} else {
-				g.P("	if sn_", i, " == 0 || subLen_", i, " > uint64(len(b)-sn_", i, ") {")
+			g.P("	if ", tagMatch(tl+1), " {")
+			g.P("		subLen, sn := wire.DecodeVarint(b[", tl, ":])")
+			g.P("		if sn == 0 || subLen > uint64(len(b)-(", tl, "+sn)) {")
+			g.P("			return x.decodeOmniBuf(data, zeroCopy, 0, false)")
+			g.P("		}")
+			g.P("		end := ", tl, " + sn + int(subLen)")
+			g.P("		sub_", i, ", has_", i, " = b[", tl, "+sn:end], true")
+			g.P("		b = b[end:]")
+			if !lastField {
+				g.P("		if len(b) == 0 {")
+				g.P("			goto done")
+				g.P("		}")
 			}
-			g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
 			g.P("	}")
-			g.P("	end_", i, " := sn_", i, " + int(subLen_", i, ")")
-			g.P("	sub_", i, " := b[sn_", i, ":end_", i, "]")
-			g.P("	b = b[end_", i, ":]")
 			complexFields = append(complexFields, fieldRef{idx: i, field: f})
 		}
 	}
@@ -264,6 +340,9 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 	g.P("	if len(b) != 0 {")
 	g.P("		return x.decodeOmniBuf(data, zeroCopy, 0, false)")
 	g.P("	}")
+	if len(orderedFields) > 1 {
+		g.P("done:")
+	}
 
 	if len(asciiSlices) > 0 {
 		var checks []string
@@ -276,6 +355,7 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 	}
 
 	// Phase 2: Commit into x.
+	g.P("commit:")
 	g.P("	_omnibufProtoState_", typeName, ".Reset(unsafe.Pointer(x), false)")
 	for _, stmt := range scalarAssigns {
 		g.P("	", stmt)
@@ -319,11 +399,19 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 	if len(bytesFields) > 0 {
 		g.P("	if zeroCopy {")
 		for _, bf := range bytesFields {
-			g.P("		x.", bf.field.GoName, " = b_", bf.idx)
+			g.P("		if len(b_", bf.idx, ") > 0 {")
+			g.P("			x.", bf.field.GoName, " = b_", bf.idx)
+			g.P("		} else {")
+			g.P("			x.", bf.field.GoName, " = nil")
+			g.P("		}")
 		}
 		g.P("	} else {")
 		for _, bf := range bytesFields {
-			g.P("		x.", bf.field.GoName, " = append([]byte(nil), b_", bf.idx, "...)")
+			g.P("		if len(b_", bf.idx, ") > 0 {")
+			g.P("			x.", bf.field.GoName, " = append([]byte(nil), b_", bf.idx, "...)")
+			g.P("		} else {")
+			g.P("			x.", bf.field.GoName, " = nil")
+			g.P("		}")
 		}
 		g.P("	}")
 	}
@@ -334,7 +422,7 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 		if f.Desc.IsList() {
 			switch f.Desc.Kind() {
 			case protoreflect.StringKind:
-				g.P("	{")
+				g.P("	if has_", i, " {")
 				g.P("		body := body_", i)
 				g.P("		count := int(cu_", i, ")")
 				g.P("		p := 1 + cn_", i)
@@ -478,6 +566,9 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 				g.P("		if reused && count < oldLen {")
 				g.P("			clear(oldSlice[count:oldLen])")
 				g.P("		}")
+				g.P("	} else if len(x.", f.GoName, ") != 0 {")
+				g.P("		clear(x.", f.GoName, ")")
+				g.P("		x.", f.GoName, " = x.", f.GoName, "[:0]")
 				g.P("	}")
 
 			case protoreflect.Uint32Kind, protoreflect.Uint64Kind:
@@ -487,7 +578,7 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 					goElem = "uint64"
 					errName = "uint64"
 				}
-				g.P("	{")
+				g.P("	if has_", i, " {")
 				g.P("		body := body_", i)
 				g.P("		count := int(cu_", i, ")")
 				g.P("		p := 1 + cn_", i)
@@ -528,12 +619,14 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 				g.P("		if p != bLen {")
 				g.P(fmt.Sprintf(`			return fmt.Errorf("omnibuf: %s array trailing bytes")`, errName))
 				g.P("		}")
+				g.P("	} else if len(x.", f.GoName, ") != 0 {")
+				g.P("		x.", f.GoName, " = x.", f.GoName, "[:0]")
 				g.P("	}")
 
 			case protoreflect.MessageKind:
 				elemType := f.Message.GoIdent.GoName
 				childFlat := isSamePkgFlatScalar(msg, f.Message)
-				g.P("	{")
+				g.P("	if has_", i, " {")
 				g.P("		body := body_", i)
 				g.P("		count := int(cu_", i, ")")
 				g.P("		p := 1 + cn_", i)
@@ -616,6 +709,9 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 				g.P("		if reused && count < oldLen {")
 				g.P("			clear(oldSlice[count:oldLen])")
 				g.P("		}")
+				g.P("	} else if len(x.", f.GoName, ") != 0 {")
+				g.P("		clear(x.", f.GoName, ")")
+				g.P("		x.", f.GoName, " = x.", f.GoName, "[:0]")
 				g.P("	}")
 			}
 			continue
@@ -623,20 +719,38 @@ func emitCanonicalFastUnmarshal(g *protogen.GeneratedFile, msg *protogen.Message
 
 		// Singular submessage
 		subType := f.Message.GoIdent.GoName
-		g.P("	if x.", f.GoName, " == nil {")
-		g.P("		x.", f.GoName, " = new(", subType, ")")
-		g.P("	}")
+		g.P("	if has_", i, " {")
+		g.P("		if x.", f.GoName, " == nil {")
+		g.P("			x.", f.GoName, " = new(", subType, ")")
+		g.P("			if len(sub_", i, ") > 0 {")
 		if isSamePkgFlatScalar(msg, f.Message) {
-			g.P("	if !x.", f.GoName, ".unmarshalFlatFast(sub_", i, ", zeroCopy) {")
-			g.P("		if err := x.", f.GoName, ".decodeOmniBuf(sub_", i, ", zeroCopy, 1, false); err != nil {")
-			g.P("			return err")
-			g.P("		}")
-			g.P("	}")
+			g.P("				if !x.", f.GoName, ".unmarshalFlatFast(sub_", i, ", zeroCopy) {")
+			g.P("					if err := x.", f.GoName, ".decodeOmniBuf(sub_", i, ", zeroCopy, 1, false); err != nil {")
+			g.P("						return err")
+			g.P("					}")
+			g.P("				}")
 		} else {
-			g.P("	if err := x.", f.GoName, ".decodeOmniBuf(sub_", i, ", zeroCopy, 1, false); err != nil {")
-			g.P("		return err")
-			g.P("	}")
+			g.P("				if err := x.", f.GoName, ".decodeOmniBuf(sub_", i, ", zeroCopy, 1, false); err != nil {")
+			g.P("					return err")
+			g.P("				}")
 		}
+		g.P("			}")
+		g.P("		} else {")
+		if isSamePkgFlatScalar(msg, f.Message) {
+			g.P("			if !x.", f.GoName, ".unmarshalFlatFast(sub_", i, ", zeroCopy) {")
+			g.P("				if err := x.", f.GoName, ".decodeOmniBuf(sub_", i, ", zeroCopy, 1, false); err != nil {")
+			g.P("					return err")
+			g.P("				}")
+			g.P("			}")
+		} else {
+			g.P("			if err := x.", f.GoName, ".decodeOmniBuf(sub_", i, ", zeroCopy, 1, false); err != nil {")
+			g.P("				return err")
+			g.P("			}")
+		}
+		g.P("		}")
+		g.P("	} else if x.", f.GoName, " != nil {")
+		g.P("		x.", f.GoName, " = nil")
+		g.P("	}")
 	}
 
 	g.P("	return nil")

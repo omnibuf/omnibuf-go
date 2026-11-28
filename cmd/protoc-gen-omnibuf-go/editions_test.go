@@ -555,6 +555,18 @@ func TestEdition2023OpenAPIFeatures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal implicit file: %v", err)
 	}
+	if _, _, ok := wire.LocateField(impWire, 1); ok {
+		t.Fatalf("implicit zero file_imp_i32 should be omitted on wire")
+	}
+	if _, _, ok := wire.LocateField(impWire, 2); ok {
+		t.Fatalf("implicit false file_imp_bool should be omitted on wire")
+	}
+	if _, _, ok := wire.LocateField(impWire, 3); !ok {
+		t.Fatalf("explicit zero field_exp_i32 must be encoded on wire")
+	}
+	if _, _, ok := wire.LocateField(impWire, 4); !ok {
+		t.Fatalf("active zero oneof pick_i32 must be encoded on wire")
+	}
 	var impOut ImplicitFile2023
 	if err := impOut.UnmarshalOmniBuf(impWire, false); err != nil {
 		t.Fatalf("unmarshal implicit file: %v", err)
@@ -564,6 +576,11 @@ func TestEdition2023OpenAPIFeatures(t *testing.T) {
 	}
 	if _, ok := impOut.Pick.(*ImplicitFile2023_PickI32); !ok || impOut.GetPickI32() != 0 {
 		t.Fatalf("oneof zero branch lost in implicit file")
+	}
+
+	// Empty ImplicitFile2023 (all implicit zero, explicit & oneof unset) encodes to 0 bytes.
+	if emptyImpWire, err := (&ImplicitFile2023{}).TryMarshalOmniBufAppend(nil); err != nil || len(emptyImpWire) != 0 {
+		t.Fatalf("empty ImplicitFile2023 encoded to %d bytes (err=%v), want 0", len(emptyImpWire), err)
 	}
 
 	// Nil receiver returns error instead of panicking.

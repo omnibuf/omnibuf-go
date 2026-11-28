@@ -756,12 +756,31 @@ func TestProtobufStyleConformanceCorpus(t *testing.T) {
 		}
 		wirePlugin := pbSample.MarshalOmniBufAppend(nil)
 
-		if !bytes.Equal(wireEncoder, wireDirect) || !bytes.Equal(wireEncoder, wireTable) || !bytes.Equal(wireEncoder, wirePlugin) {
-			t.Fatalf("4-way encoder byte-for-byte equivalence failed:\nEncoder: %d B\nDirect:  %d B\nTable:   %d B\nPlugin:  %d B",
-				len(wireEncoder), len(wireDirect), len(wireTable), len(wirePlugin))
+		if !bytes.Equal(wireEncoder, wireDirect) || !bytes.Equal(wireEncoder, wireTable) {
+			t.Fatalf("3-way non-omitting encoder byte-for-byte equivalence failed:\nEncoder: %d B\nDirect:  %d B\nTable:   %d B",
+				len(wireEncoder), len(wireDirect), len(wireTable))
+		}
+		// Plugin codegen omits proto3 implicit zero values (Neighbors[3].Established == false -> 1 byte smaller).
+		if len(wirePlugin) != len(wireEncoder)-1 {
+			t.Fatalf("plugin MarshalOmniBufAppend len = %d B, want %d B (omitting false bool)", len(wirePlugin), len(wireEncoder)-1)
+		}
+		var roundTripPlugin PeerUpdate
+		if err := DecodePeerOmniBufInto(wirePlugin, &roundTripPlugin, false); err != nil {
+			t.Fatalf("DecodePeerOmniBufInto(wirePlugin) failed: %v", err)
+		}
+		if !reflect.DeepEqual(roundTripPlugin, sample) {
+			t.Fatalf("plugin sparse wire decode mismatch:\ngot:  %#v\nwant: %#v", roundTripPlugin, sample)
+		}
+		// When no proto3 zero fields exist, Plugin matches Encoder byte-for-byte.
+		allNonZeroSample := sample
+		allNonZeroSample.Neighbors = append([]Neighbor(nil), sample.Neighbors...)
+		allNonZeroSample.Neighbors[3].Established = true
+		allNonZeroPB := SamplePBPeerUpdate(&allNonZeroSample)
+		if !bytes.Equal(EncodePeerOmniBufDirect(nil, &allNonZeroSample), allNonZeroPB.MarshalOmniBufAppend(nil)) {
+			t.Fatalf("plugin MarshalOmniBufAppend diverged from Direct on fully non-zero PeerUpdate")
 		}
 
-		blindPeer, err := DecodeBlind(wirePlugin)
+		blindPeer, err := DecodeBlind(wireEncoder)
 		if err != nil {
 			t.Fatalf("DecodeBlind on PeerUpdate failed: %v", err)
 		}
@@ -770,9 +789,9 @@ func TestProtobufStyleConformanceCorpus(t *testing.T) {
 			Category:      "I_CanonicalPeerUpdate",
 			Description:   "Canonical BGP PeerUpdate verified byte-for-byte identical across Encoder, Direct, Table, and protoc-gen-omnibuf Plugin",
 			Schema:        "PeerUpdate",
-			WireHex:       hex.EncodeToString(wirePlugin),
-			WireByteLen:   len(wirePlugin),
-			PresentFields: inspectPresentFields(wirePlugin),
+			WireHex:       hex.EncodeToString(wireEncoder),
+			WireByteLen:   len(wireEncoder),
+			PresentFields: inspectPresentFields(wireEncoder),
 			ExpectedBlind: blindPeer,
 		})
 	}
@@ -2426,8 +2445,15 @@ func buildReviewLearningVectors(t *testing.T) []ConformanceVector {
 			t.Fatalf("Marshal(peerShift) failed: %v", err)
 		}
 		wirePlugin := SamplePBPeerUpdate(&peerShift).MarshalOmniBufAppend(nil)
-		if !bytes.Equal(wireShift, wireTable) || !bytes.Equal(wireShift, wirePlugin) {
-			t.Fatalf("embedded_submsg_over_16kib_shift cross-engine mismatch")
+		if !bytes.Equal(wireShift, wireTable) {
+			t.Fatalf("embedded_submsg_over_16kib_shift direct vs table mismatch")
+		}
+		if len(wirePlugin) != len(wireShift)-1 {
+			t.Fatalf("embedded_submsg_over_16kib_shift plugin len = %d, want %d", len(wirePlugin), len(wireShift)-1)
+		}
+		var shiftOut PeerUpdate
+		if err := DecodePeerOmniBufInto(wirePlugin, &shiftOut, false); err != nil || !reflect.DeepEqual(shiftOut, peerShift) {
+			t.Fatalf("embedded_submsg_over_16kib_shift plugin round-trip mismatch: err=%v", err)
 		}
 		blindShift, err := DecodeBlind(wireShift)
 		if err != nil {
@@ -2540,8 +2566,18 @@ func buildReviewLearningVectors(t *testing.T) []ConformanceVector {
 			t.Fatalf("Marshal(peerNegZero) failed: %v", err)
 		}
 		wireNZPlugin := SamplePBPeerUpdate(&peerNegZero).MarshalOmniBufAppend(nil)
-		if !bytes.Equal(wireNZ, wireNZTable) || !bytes.Equal(wireNZ, wireNZPlugin) {
-			t.Fatalf("float_neg_zero_in_submsg_and_repeated_submsg cross-engine mismatch")
+		if !bytes.Equal(wireNZ, wireNZTable) {
+			t.Fatalf("float_neg_zero_in_submsg_and_repeated_submsg direct vs table mismatch")
+		}
+		if len(wireNZPlugin) != len(wireNZ)-1 {
+			t.Fatalf("float_neg_zero_in_submsg_and_repeated_submsg plugin len = %d, want %d", len(wireNZPlugin), len(wireNZ)-1)
+		}
+		var nzOut PeerUpdate
+		if err := DecodePeerOmniBufInto(wireNZPlugin, &nzOut, false); err != nil ||
+			math.Float64bits(nzOut.CPULoad) != 0x8000000000000000 ||
+			math.Float32bits(nzOut.Location.Latitude) != 0x80000000 ||
+			math.Float32bits(nzOut.Location.Longitude) != 0x80000000 {
+			t.Fatalf("float_neg_zero_in_submsg_and_repeated_submsg plugin -0.0 preservation failed: err=%v", err)
 		}
 		blindNZ, err := DecodeBlind(wireNZ)
 		if err != nil {
@@ -3379,11 +3415,18 @@ func TestLargeContainerExpansionOver16KB(t *testing.T) {
 		t.Fatalf("table Marshal large PeerUpdate bytes mismatch")
 	}
 
-	// 4. Plugin-Generated MarshalOmniBufAppend on *pb.PeerUpdate
+	// 4. Plugin-Generated MarshalOmniBufAppend on *pb.PeerUpdate (omits proto3 false bool on Neighbors[3])
 	pbIn := SamplePBPeerUpdate(&orig)
 	pktPlugin := pbIn.MarshalOmniBufAppend(nil)
-	if !reflect.DeepEqual(pktPlugin, pktDirect) {
-		t.Fatalf("plugin MarshalOmniBufAppend large PeerUpdate bytes mismatch")
+	if len(pktPlugin) != len(pktDirect)-1 {
+		t.Fatalf("plugin MarshalOmniBufAppend large PeerUpdate len = %d, want %d", len(pktPlugin), len(pktDirect)-1)
+	}
+	var outPluginDirect PeerUpdate
+	if err := DecodePeerOmniBufInto(pktPlugin, &outPluginDirect, false); err != nil {
+		t.Fatalf("DecodePeerOmniBufInto(pktPlugin) failed: %v", err)
+	}
+	if !reflect.DeepEqual(outPluginDirect, orig) {
+		t.Fatalf("DecodePeerOmniBufInto(pktPlugin) large packet mismatch")
 	}
 
 	// Verify round-trip decoding across all decoders + O(1) header-hopping
