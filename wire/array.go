@@ -3,6 +3,8 @@ package wire
 import (
 	"encoding/binary"
 	"math"
+	"slices"
+	"unsafe"
 )
 
 // ParseArrayHeader reads [ElementType][Count] and bounds the count before any
@@ -143,57 +145,78 @@ func EncodeSintArr[T intOrUint](dst []byte, items []T) []byte {
 	}
 	return BackpatchContainerLen(dst, p)
 }
+
+// appendFixedArrHeader pre-grows dst and writes [ContainerLen][elem][Count] for a
+// fixed-width array with known payload size, avoiding any post-write backpatch shift.
+func appendFixedArrHeader(dst []byte, elem uint8, count, elemSize int) []byte {
+	bodyLen := 1 + VarintSize(uint64(count)) + count*elemSize
+	if bodyLen <= Max2BContainerLen {
+		dst = slices.Grow(dst, 2+bodyLen)
+		v := uint16(bodyLen<<2) | 2
+		dst = append(dst, byte(v), byte(v>>8), elem)
+	} else {
+		dst = slices.Grow(dst, VarintSize(uint64(bodyLen))+bodyLen)
+		dst = AppendVarint(dst, uint64(bodyLen))
+		dst = append(dst, elem)
+	}
+	return AppendVarint(dst, uint64(count))
+}
+
 func EncodeFixed32Arr[T intOrUint](dst []byte, items []T, elem uint8) []byte {
-	p := len(dst)
-	dst = append(dst, 0, 0, elem)
-	dst = AppendVarint(dst, uint64(len(items)))
+	dst = appendFixedArrHeader(dst, elem, len(items), 4)
+	if len(items) == 0 {
+		return dst
+	}
+	if isLittleEndian && unsafe.Sizeof(T(0)) == 4 {
+		raw := unsafe.Slice((*byte)(unsafe.Pointer(&items[0])), len(items)*4)
+		return append(dst, raw...)
+	}
 	for _, v := range items {
 		dst = binary.LittleEndian.AppendUint32(dst, uint32(v))
 	}
-	if d := len(dst) - p; d <= 16385 {
-		binary.LittleEndian.PutUint16(dst[p:], uint16(d<<2-6))
-		return dst
-	}
-	return BackpatchContainerLen(dst, p)
+	return dst
 }
 func EncodeFixed64Arr[T intOrUint](dst []byte, items []T, elem uint8) []byte {
-	p := len(dst)
-	dst = append(dst, 0, 0, elem)
-	dst = AppendVarint(dst, uint64(len(items)))
+	dst = appendFixedArrHeader(dst, elem, len(items), 8)
+	if len(items) == 0 {
+		return dst
+	}
+	if isLittleEndian && unsafe.Sizeof(T(0)) == 8 {
+		raw := unsafe.Slice((*byte)(unsafe.Pointer(&items[0])), len(items)*8)
+		return append(dst, raw...)
+	}
 	for _, v := range items {
 		dst = binary.LittleEndian.AppendUint64(dst, uint64(v))
 	}
-	if d := len(dst) - p; d <= 16385 {
-		binary.LittleEndian.PutUint16(dst[p:], uint16(d<<2-6))
-		return dst
-	}
-	return BackpatchContainerLen(dst, p)
+	return dst
 }
 func EncodeFloat32Arr(dst []byte, items []float32) []byte {
-	p := len(dst)
-	dst = append(dst, 0, 0, WireFloat32)
-	dst = AppendVarint(dst, uint64(len(items)))
+	dst = appendFixedArrHeader(dst, WireFloat32, len(items), 4)
+	if len(items) == 0 {
+		return dst
+	}
+	if isLittleEndian {
+		raw := unsafe.Slice((*byte)(unsafe.Pointer(&items[0])), len(items)*4)
+		return append(dst, raw...)
+	}
 	for _, v := range items {
 		dst = binary.LittleEndian.AppendUint32(dst, math.Float32bits(v))
 	}
-	if d := len(dst) - p; d <= 16385 {
-		binary.LittleEndian.PutUint16(dst[p:], uint16(d<<2-6))
-		return dst
-	}
-	return BackpatchContainerLen(dst, p)
+	return dst
 }
 func EncodeFloat64Arr(dst []byte, items []float64) []byte {
-	p := len(dst)
-	dst = append(dst, 0, 0, WireFloat64)
-	dst = AppendVarint(dst, uint64(len(items)))
+	dst = appendFixedArrHeader(dst, WireFloat64, len(items), 8)
+	if len(items) == 0 {
+		return dst
+	}
+	if isLittleEndian {
+		raw := unsafe.Slice((*byte)(unsafe.Pointer(&items[0])), len(items)*8)
+		return append(dst, raw...)
+	}
 	for _, v := range items {
 		dst = binary.LittleEndian.AppendUint64(dst, math.Float64bits(v))
 	}
-	if d := len(dst) - p; d <= 16385 {
-		binary.LittleEndian.PutUint16(dst[p:], uint16(d<<2-6))
-		return dst
-	}
-	return BackpatchContainerLen(dst, p)
+	return dst
 }
 
 func AppendStringArrBody(dst []string, body []byte, zeroCopy bool) ([]string, bool) {
@@ -322,6 +345,14 @@ func AppendFixed32ArrBodyAs[T intOrUint](dst []T, body []byte, elem uint8) ([]T,
 		return nil, false
 	}
 	dst, start := growSlice(dst, c)
+	if c == 0 {
+		return dst, true
+	}
+	if isLittleEndian && unsafe.Sizeof(T(0)) == 4 {
+		out := unsafe.Slice((*byte)(unsafe.Pointer(&dst[start])), c*4)
+		copy(out, body[p:p+c*4])
+		return dst, true
+	}
 	for i := 0; i < c; i++ {
 		v := binary.LittleEndian.Uint32(body[p:])
 		p += 4
@@ -351,6 +382,14 @@ func AppendFixed64ArrBodyAs[T intOrUint](dst []T, body []byte, elem uint8) ([]T,
 		return nil, false
 	}
 	dst, start := growSlice(dst, c)
+	if c == 0 {
+		return dst, true
+	}
+	if isLittleEndian && unsafe.Sizeof(T(0)) == 8 {
+		out := unsafe.Slice((*byte)(unsafe.Pointer(&dst[start])), c*8)
+		copy(out, body[p:p+c*8])
+		return dst, true
+	}
 	for i := 0; i < c; i++ {
 		v := binary.LittleEndian.Uint64(body[p:])
 		p += 8
@@ -368,6 +407,14 @@ func AppendFloat32ArrBody(dst []float32, body []byte) ([]float32, bool) {
 		return nil, false
 	}
 	dst, start := growSlice(dst, c)
+	if c == 0 {
+		return dst, true
+	}
+	if isLittleEndian {
+		out := unsafe.Slice((*byte)(unsafe.Pointer(&dst[start])), c*4)
+		copy(out, body[p:p+c*4])
+		return dst, true
+	}
 	for i := 0; i < c; i++ {
 		dst[start+i] = math.Float32frombits(binary.LittleEndian.Uint32(body[p:]))
 		p += 4
@@ -380,6 +427,14 @@ func AppendFloat64ArrBody(dst []float64, body []byte) ([]float64, bool) {
 		return nil, false
 	}
 	dst, start := growSlice(dst, c)
+	if c == 0 {
+		return dst, true
+	}
+	if isLittleEndian {
+		out := unsafe.Slice((*byte)(unsafe.Pointer(&dst[start])), c*8)
+		copy(out, body[p:p+c*8])
+		return dst, true
+	}
 	for i := 0; i < c; i++ {
 		dst[start+i] = math.Float64frombits(binary.LittleEndian.Uint64(body[p:]))
 		p += 8
@@ -401,21 +456,11 @@ func (e *Encoder) WriteSintArr(f uint16, v []int64) {
 }
 func (e *Encoder) WriteFloat32Arr(f uint16, v []float32) {
 	e.writeTag(f, WireArray)
-	var p int
-	e.buf, p = AppendArrayHeader(e.buf, WireFloat32, len(v))
-	for _, x := range v {
-		e.buf = binary.LittleEndian.AppendUint32(e.buf, math.Float32bits(x))
-	}
-	e.buf = BackpatchContainerLen(e.buf, p)
+	e.buf = EncodeFloat32Arr(e.buf, v)
 }
 func (e *Encoder) WriteFloat64Arr(f uint16, v []float64) {
 	e.writeTag(f, WireArray)
-	var p int
-	e.buf, p = AppendArrayHeader(e.buf, WireFloat64, len(v))
-	for _, x := range v {
-		e.buf = binary.LittleEndian.AppendUint64(e.buf, math.Float64bits(x))
-	}
-	e.buf = BackpatchContainerLen(e.buf, p)
+	e.buf = EncodeFloat64Arr(e.buf, v)
 }
 
 // CountedArrLen returns the combined element count for arrays of elemType.
