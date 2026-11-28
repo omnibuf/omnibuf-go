@@ -1,5 +1,9 @@
 # omnibufconnect
 
+[![CI](https://github.com/omnibuf/omnibuf-go/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omnibuf/omnibuf-go/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://github.com/omnibuf/omnibuf-go/blob/main/LICENSE)
+[![Website](https://img.shields.io/badge/website-omnibuf.com-111111?style=flat&labelColor=111111&color=D4FF33)](https://omnibuf.com/go)
+
 OmniBuf `connect.Codec` and `connect.StableCodec` for `connectrpc.com/connect/v2`.
 
 ## Install
@@ -35,3 +39,7 @@ func setup(server *connect.Server) *connect.Client {
 	return connect.NewClient(transport)
 }
 ```
+
+## License
+
+Apache-2.0. See [LICENSE](https://github.com/omnibuf/omnibuf-go/blob/main/LICENSE).
