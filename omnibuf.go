@@ -1,5 +1,7 @@
 // Package omnibuf implements the OmniBuf high-throughput binary wire format.
 //
+// See https://omnibuf.com/go for documentation and the wire specification.
+//
 // It supports three usage modes in Go:
 //   - Plain Go structs annotated with `omnibuf:"<fieldNum>[,name=<name>][,wire=<wireType>][,omitempty]"`
 //   - Existing protoc-gen-go generated structs (*pb.Message) and dynamicpb.Message via Marshal and Unmarshal
