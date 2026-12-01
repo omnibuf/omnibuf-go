@@ -210,6 +210,8 @@ type NestedCluster struct {
 type ConformanceVector struct {
 	Name          string         `json:"name"`
 	Category      string         `json:"category"`
+	SpecSection   string         `json:"spec_section"`
+	SpecApprox    bool           `json:"spec_approx,omitempty"`
 	Description   string         `json:"description"`
 	Schema        string         `json:"schema"`
 	SkipBlind     bool           `json:"skip_blind,omitempty"`
@@ -222,6 +224,8 @@ type ConformanceVector struct {
 type InvalidWireCase struct {
 	Name        string `json:"name"`
 	Category    string `json:"category"`
+	SpecSection string `json:"spec_section"`
+	SpecApprox  bool   `json:"spec_approx,omitempty"`
 	Description string `json:"description"`
 	Schema      string `json:"schema,omitempty"`
 	BlindOnly   bool   `json:"blind_only,omitempty"`
@@ -387,6 +391,8 @@ func RunSuiteWithOptions(opts RunOptions) (*Summary, error) {
 		return &resp, nil
 	}
 
+	var currentSpecSection string
+	var currentSpecApprox bool
 	recordResult := func(tier TestTier, name string, failMsg string, skipped string) {
 		sum.TotalCases++
 		if skipped != "" {
@@ -394,7 +400,15 @@ func RunSuiteWithOptions(opts RunOptions) (*Summary, error) {
 			return
 		}
 		if failMsg != "" {
-			sum.Failures = append(sum.Failures, fmt.Sprintf("[%s] %s: %s", tier, name, failMsg))
+			specTag := ""
+			if currentSpecSection != "" {
+				if currentSpecApprox {
+					specTag = fmt.Sprintf(" [spec %s, approx]", currentSpecSection)
+				} else {
+					specTag = fmt.Sprintf(" [spec %s]", currentSpecSection)
+				}
+			}
+			sum.Failures = append(sum.Failures, fmt.Sprintf("[%s] %s%s: %s", tier, name, specTag, failMsg))
 			return
 		}
 		sum.PassedCases++
@@ -407,6 +421,8 @@ func RunSuiteWithOptions(opts RunOptions) (*Summary, error) {
 
 	// 1. Execute all Valid Vectors across supported tiers
 	for _, vec := range corpus.ValidVectors {
+		currentSpecSection = vec.SpecSection
+		currentSpecApprox = vec.SpecApprox
 		rawWire, err := hex.DecodeString(vec.WireHex)
 		if err != nil {
 			_ = stdin.Close()
@@ -676,6 +692,8 @@ func RunSuiteWithOptions(opts RunOptions) (*Summary, error) {
 
 	// 2. Execute all Invalid / Malformed Wire Cases across all 4 tiers
 	for _, ic := range corpus.InvalidCases {
+		currentSpecSection = ic.SpecSection
+		currentSpecApprox = ic.SpecApprox
 		rawWire, err := hex.DecodeString(ic.WireHex)
 		if err != nil {
 			_ = stdin.Close()

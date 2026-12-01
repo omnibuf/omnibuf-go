@@ -62,6 +62,8 @@ type TestAllTypes struct {
 type ConformanceVector struct {
 	Name          string         `json:"name"`
 	Category      string         `json:"category"`
+	SpecSection   string         `json:"spec_section"`
+	SpecApprox    bool           `json:"spec_approx,omitempty"`
 	Description   string         `json:"description"`
 	Schema        string         `json:"schema"`
 	SkipBlind     bool           `json:"skip_blind,omitempty"`
@@ -81,6 +83,8 @@ type ConformanceCorpusFile struct {
 type InvalidWireCase struct {
 	Name        string `json:"name"`
 	Category    string `json:"category"`
+	SpecSection string `json:"spec_section"`
+	SpecApprox  bool   `json:"spec_approx,omitempty"`
 	Description string `json:"description"`
 	Schema      string `json:"schema,omitempty"`
 	BlindOnly   bool   `json:"blind_only,omitempty"`
@@ -841,6 +845,8 @@ func TestProtobufStyleConformanceCorpus(t *testing.T) {
 	allInvalid = append(allInvalid, buildReviewInvalidWireCases()...)
 	allInvalid = append(allInvalid, buildAuditInvalidWireCases()...)
 	allInvalid = append(allInvalid, buildEditionsInvalidWireCases()...)
+
+	applySpecAnnotations(t, vectors, allInvalid)
 
 	// Verify or update golden corpus file at testdata/conformance_corpus.json
 	corpus := ConformanceCorpusFile{
@@ -1730,6 +1736,7 @@ type PeerUpdateV2 struct {
 	ExtraNotes  []string          `protobuf:"bytes,16,rep,name=extra_notes,proto3"`
 }
 
+// Spec: §2 (#sec-2), §7 (#sec-7), §10 (#sec-10) -- forward/backward schema evolution and unknown-field skipping.
 func TestSchemaEvolutionUnknownFieldsConformance(t *testing.T) {
 	v2 := &PeerUpdateV2{
 		ASN:       64512,
@@ -3260,6 +3267,7 @@ func buildAuditInvalidWireCases() []InvalidWireCase {
 	}
 }
 
+// Spec: §10 (#sec-10) -- validity and rejection rules across DecodeBlind and schema-aware decoders.
 func TestMalformedWireRejectionConformance(t *testing.T) {
 	cases := append(buildInvalidWireCases(), buildEdgeInvalidWireCases()...)
 	cases = append(cases, buildReviewInvalidWireCases()...)
@@ -3379,6 +3387,7 @@ func FuzzConformanceNoPanic(f *testing.F) {
 	})
 }
 
+// Spec: §3.3 (#sec-3-3), §6.4 (#sec-6-4), §6.5 (#sec-6-5) -- single-pass backpatching widening from 2-byte to 4-byte length prefix past 16,383 bytes.
 func TestLargeContainerExpansionOver16KB(t *testing.T) {
 	// Construct a PeerUpdate where nested Location (> 20 KB), packed Prefixes (> 20 KB),
 	// and repeated Neighbors (multiple > 18 KB elements, total array > 40 KB) all exceed
@@ -3475,6 +3484,7 @@ func TestLargeContainerExpansionOver16KB(t *testing.T) {
 	}
 }
 
+// Spec: §11.2 (#sec-11-2), §11.3 (#sec-11-3) -- cross-language conformance runner IPC protocol and all 4 tiers.
 func TestConformanceRunnerAdapterHarness(t *testing.T) {
 	tmpDir := t.TempDir()
 	runnerBin := filepath.Join(tmpDir, "conformance-runner")
