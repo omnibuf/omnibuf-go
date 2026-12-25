@@ -83,7 +83,7 @@ func decodeEditionsChild(data []byte, dst *editionsChildState) error {
 	pos := 0
 	for pos < len(data) {
 		tag, tn := wire.DecodeVarint(data[pos:])
-		if tn <= 0 {
+		if tn <= 0 || tag>>4 > 536870911 {
 			return fmt.Errorf("invalid child tag at offset %d", pos)
 		}
 		pos += tn
@@ -132,7 +132,7 @@ func decodeEditionsWire(data []byte, strictOutput bool) (*editionsMsgState, erro
 	pos := 0
 	for pos < len(data) {
 		tag, tn := wire.DecodeVarint(data[pos:])
-		if tn <= 0 {
+		if tn <= 0 || tag>>4 > 536870911 {
 			return nil, fmt.Errorf("invalid tag varint at offset %d", pos)
 		}
 		pos += tn

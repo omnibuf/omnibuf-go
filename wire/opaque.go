@@ -126,7 +126,7 @@ func SpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendDirt
 		if fnum < 64 {
 			bit = uint64(1) << fnum
 		}
-		if (dirtyMask & bit) != 0 {
+		if (activeMask & bit) != 0 {
 			if cleanStart < fieldStart {
 				dst = append(dst, raw[cleanStart:fieldStart]...)
 			}
@@ -240,7 +240,7 @@ func TrySpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendD
 		if fnum < 64 {
 			bit = uint64(1) << fnum
 		}
-		if (dirtyMask & bit) != 0 {
+		if (activeMask & bit) != 0 {
 			if cleanStart < fieldStart {
 				dst = append(dst, raw[cleanStart:fieldStart]...)
 			}

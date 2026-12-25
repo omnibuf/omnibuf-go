@@ -153,21 +153,42 @@ var validVectorSpecRefs = map[string]specRef{
 	"tree_depth_18_valid_self_describing_cap":      {section: "§8.2 (#sec-8-2), §10 (#sec-10)"},
 
 	// Category P: Protobuf Editions (2023, 2024, 2026)
-	"editions_2023_empty":                         {section: "§2 (#sec-2), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2023_explicit_zeros":                {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2023_implicit_vs_explicit_presence": {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2023_full_and_open_enum":            {section: "§4.1 (#sec-4-1), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §11.4 (#sec-11-4)"},
-	"editions_2023_oneof_last_wins_and_child":     {section: "§2 (#sec-2), §4.1 (#sec-4-1), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2024_empty":                         {section: "§2 (#sec-2), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2024_explicit_zeros":                {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2024_implicit_vs_explicit_presence": {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2024_full_and_open_enum":            {section: "§4.1 (#sec-4-1), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §11.4 (#sec-11-4)"},
-	"editions_2024_oneof_last_wins_and_child":     {section: "§2 (#sec-2), §4.1 (#sec-4-1), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2026_empty":                         {section: "§2 (#sec-2), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2026_explicit_zeros":                {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2026_implicit_vs_explicit_presence": {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
-	"editions_2026_full_and_open_enum":            {section: "§4.1 (#sec-4-1), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §11.4 (#sec-11-4)"},
-	"editions_2026_oneof_last_wins_and_child":     {section: "§2 (#sec-2), §4.1 (#sec-4-1), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2023_empty":                              {section: "§2 (#sec-2), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2023_explicit_zeros":                     {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2023_implicit_vs_explicit_presence":      {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2023_full_and_open_enum":                 {section: "§4.1 (#sec-4-1), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §11.4 (#sec-11-4)"},
+	"editions_2023_oneof_last_wins_and_child":          {section: "§2 (#sec-2), §4.1 (#sec-4-1), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2024_empty":                              {section: "§2 (#sec-2), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2024_explicit_zeros":                     {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2024_implicit_vs_explicit_presence":      {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2024_full_and_open_enum":                 {section: "§4.1 (#sec-4-1), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §11.4 (#sec-11-4)"},
+	"editions_2024_oneof_last_wins_and_child":          {section: "§2 (#sec-2), §4.1 (#sec-4-1), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2026_empty":                              {section: "§2 (#sec-2), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2026_explicit_zeros":                     {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2026_implicit_vs_explicit_presence":      {section: "§11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2026_full_and_open_enum":                 {section: "§4.1 (#sec-4-1), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §11.4 (#sec-11-4)"},
+	"editions_2026_oneof_last_wins_and_child":          {section: "§2 (#sec-2), §4.1 (#sec-4-1), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2026_oneof_submsg_cleared_then_reopened": {section: "§2 (#sec-2), §6.4 (#sec-6-4), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+	"editions_2026_explicit_neg_zero_double":           {section: "§6.3 (#sec-6-3), §11.1 (#sec-11-1), §11.4 (#sec-11-4)"},
+
+	// Category Q: SIMD boundaries, 9-byte tags, Field #0 merge, and exact depth limits
+	"simd_utf8_boundaries_straddling_16_32_64":    {section: "§3.1 (#sec-3-1), §6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
+	"valid_max_field_number_536870911_9byte_tag":  {section: "§3.1 (#sec-3-1), §5 (#sec-5), §5.1 (#sec-5-1)"},
+	"valid_bool_array_65_elements_simd_boundary":  {section: "§6.2 (#sec-6-2), §6.5 (#sec-6-5)"},
+	"field0_single_block_two_children_maps_merge": {section: "§6.6 (#sec-6-6), §8.2 (#sec-8-2)"},
+	"field0_trailing_after_data_fields":           {section: "§2 (#sec-2), §8.2 (#sec-8-2)"},
+	"valid_exact_depth_32_submsg":                 {section: "§6.4 (#sec-6-4), §10 (#sec-10)"},
+
+	// Category R: Round 2 adversarial hardening
+	"overlong_field0_tag_2b_and_9b":                {section: "§3.3 (#sec-3-3), §8.2 (#sec-8-2)"},
+	"blind_all_8_map_key_types_extremes":           {section: "§6.1 (#sec-6-1), §6.2 (#sec-6-2), §6.3 (#sec-6-3), §6.6 (#sec-6-6)"},
+	"blind_json_control_chars_and_field0_escaping": {section: "§6.4 (#sec-6-4), §6.6 (#sec-6-6), §8.2 (#sec-8-2), §11.2 (#sec-11-2)"},
+	"blind_float_decimal_threshold_1e_minus_5":     {section: "§6.3 (#sec-6-3), §6.5 (#sec-6-5), §11.2 (#sec-11-2)"},
+	"blind_empty_extended_containers":              {section: "§6.5 (#sec-6-5), §6.6 (#sec-6-6), §6.7 (#sec-6-7)"},
+	"wire_map_submsg_dup_key_replaces_not_merges":  {section: "§6.4 (#sec-6-4), §6.6 (#sec-6-6)"},
+	"empty_containers_concat_after_nonempty":       {section: "§2 (#sec-2), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
+	"nested_submsg_concat_field0_then_data":        {section: "§2 (#sec-2), §6.4 (#sec-6-4), §8.2 (#sec-8-2)"},
+	"concat_submsg_and_dup_map_keys_all_tiers":     {section: "§2 (#sec-2), §6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
 }
 
 // invalidCaseSpecRefs maps every invalid wire conformance case to the
@@ -296,10 +317,37 @@ var invalidCaseSpecRefs = map[string]specRef{
 	"unknown_wire_string_invalid_utf8":        {section: "§7 (#sec-7), §10 (#sec-10)"},
 
 	// Protobuf Editions invalid cases
-	"editions_2023_invalid_utf8":              {section: "§6.4 (#sec-6-4), §10 (#sec-10), §11.4 (#sec-11-4)"},
-	"editions_2024_invalid_utf8":              {section: "§6.4 (#sec-6-4), §10 (#sec-10), §11.4 (#sec-11-4)"},
-	"editions_2026_invalid_utf8":              {section: "§6.4 (#sec-6-4), §10 (#sec-10), §11.4 (#sec-11-4)"},
-	"editions_2026_truncated_delimited_child": {section: "§6.4 (#sec-6-4), §10 (#sec-10), §11.4 (#sec-11-4)"},
+	"editions_2023_invalid_utf8":                 {section: "§6.4 (#sec-6-4), §10 (#sec-10), §11.4 (#sec-11-4)"},
+	"editions_2024_invalid_utf8":                 {section: "§6.4 (#sec-6-4), §10 (#sec-10), §11.4 (#sec-11-4)"},
+	"editions_2026_invalid_utf8":                 {section: "§6.4 (#sec-6-4), §10 (#sec-10), §11.4 (#sec-11-4)"},
+	"editions_2026_truncated_delimited_child":    {section: "§6.4 (#sec-6-4), §10 (#sec-10), §11.4 (#sec-11-4)"},
+	"editions_2026_invalid_tag_64bit_wraparound": {section: "§3.1 (#sec-3-1), §5 (#sec-5), §10 (#sec-10), §11.4 (#sec-11-4)"},
+
+	// Category Q invalid cases: 64-bit wraparound, SIMD lane boundaries, overwritten invalid UTF-8, mixed depth, Field #0
+	"invalid_tag_64bit_upper_bits_wraparound":           {section: "§3.1 (#sec-3-1), §5 (#sec-5), §10 (#sec-10)"},
+	"invalid_string_len_64bit_wraparound":               {section: "§3.1 (#sec-3-1), §6.4 (#sec-6-4), §10 (#sec-10)"},
+	"invalid_array_count_64bit_wraparound":              {section: "§3.1 (#sec-3-1), §6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_utf8_simd_offset_15_surrogate":             {section: "§6.4 (#sec-6-4), §10 (#sec-10)"},
+	"invalid_utf8_simd_offset_31_above_max":             {section: "§6.4 (#sec-6-4), §10 (#sec-10)"},
+	"invalid_utf8_simd_offset_64_tail_truncated":        {section: "§6.4 (#sec-6-4), §10 (#sec-10)"},
+	"invalid_utf8_simd_string_array_past_64b":           {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_utf8_simd_map_key_past_64b":                {section: "§6.4 (#sec-6-4), §6.6 (#sec-6-6), §10 (#sec-10)"},
+	"invalid_utf8_overwritten_duplicate_string":         {section: "§2 (#sec-2), §6.4 (#sec-6-4), §10 (#sec-10)"},
+	"invalid_bool_array_simd_offset_64_byte_0x02":       {section: "§6.2 (#sec-6-2), §6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_uint32_array_simd_offset_32_reserved_0x08": {section: "§3.1 (#sec-3-1), §6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_uint32_array_simd_trailing_byte":           {section: "§6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_map_bool_value_byte_0x02":                  {section: "§6.2 (#sec-6-2), §6.6 (#sec-6-6), §10 (#sec-10)"},
+	"invalid_mixed_container_depth_33":                  {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §10 (#sec-10)"},
+	"invalid_field0_wrong_wire_type_on_type_name":       {section: "§8.1 (#sec-8-1), §8.2 (#sec-8-2), §10 (#sec-10)"},
+	"invalid_field0_nested_field0":                      {section: "§8.2 (#sec-8-2), §10 (#sec-10)"},
+
+	// Category R invalid cases: segment smuggling, zero-len extended collections, bad nested elem/map, overlong bad Field #0
+	"invalid_submsg_segment_boundary_smuggling":    {section: "§2 (#sec-2), §6.4 (#sec-6-4), §10 (#sec-10)"},
+	"invalid_wire_array_extended_zero_len_element": {section: "§6.5 (#sec-6-5), §6.7 (#sec-6-7), §10 (#sec-10)"},
+	"invalid_wire_map_extended_zero_len_value":     {section: "§6.6 (#sec-6-6), §6.7 (#sec-6-7), §10 (#sec-10)"},
+	"invalid_submsg_array_elem2_bad_utf8":          {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_map_submsg_val_truncated":             {section: "§6.4 (#sec-6-4), §6.6 (#sec-6-6), §10 (#sec-10)"},
+	"invalid_overlong_field0_wrong_wire_type":      {section: "§3.3 (#sec-3-3), §8.2 (#sec-8-2), §10 (#sec-10)"},
 }
 
 func validateSpecSectionAnchors(t *testing.T, caseName, specSection string) {

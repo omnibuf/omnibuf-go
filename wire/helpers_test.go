@@ -128,3 +128,24 @@ func TestCopyStringAtAndCopyBytesAt(t *testing.T) {
 		}
 	}
 }
+
+func TestSpliceFieldsIgnoresBitZeroAndOutOfRangeBits(t *testing.T) {
+	// Field #0 SchemaMeta{type_name: "Foo"} + Field #1 WireUint(2) + Field #5 WireUint(9)
+	raw := []byte{0x19, 0x0b, 0x35, 0x07, 'F', 'o', 'o', 0x21, 0x05, 0xa1, 0x13}
+	dirtyMask := uint64(1<<0) | uint64(1<<5) // bit 0 (Field #0) and bit 5 (> maxField=1)
+	called := false
+	noop := func(dst []byte, fnum uint16) []byte {
+		called = true
+		return dst
+	}
+
+	got := SpliceFields(nil, raw, dirtyMask, 1, noop)
+	if called || !bytes.Equal(got, raw) {
+		t.Fatalf("SpliceFields mutated Field #0 or >maxField: called=%v got=%x want=%x", called, got, raw)
+	}
+
+	gotTry, err := TrySpliceFields(nil, raw, dirtyMask, 1, noop)
+	if err != nil || called || !bytes.Equal(gotTry, raw) {
+		t.Fatalf("TrySpliceFields mutated Field #0 or >maxField: err=%v called=%v got=%x want=%x", err, called, gotTry, raw)
+	}
+}

@@ -3,6 +3,7 @@ package omnibufproto_test
 import (
 	"bytes"
 	"encoding/hex"
+	"math"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -348,6 +349,52 @@ func buildEditionSuiteVectors(
 		wireOneof,
 	))
 
+	if year == "2026" {
+		// 6. Oneof submessage cleared by intervening sibling, then re-opened (must NOT merge stale fields from first occurrence)
+		encStale := NewEncoder(64)
+		encStale.WriteInt(1, 1)
+		encStale.WriteString(2, "stale")
+		staleWire := append([]byte(nil), encStale.Finish()...)
+
+		encFresh := NewEncoder(64)
+		encFresh.WriteString(2, "fresh")
+		freshWire := append([]byte(nil), encFresh.Finish()...)
+
+		var wireReopen []byte
+		wireReopen = appendTag(wireReopen, 17, WireSubMsg)
+		wireReopen = AppendVarint(wireReopen, uint64(len(staleWire)))
+		wireReopen = append(wireReopen, staleWire...)
+		wireReopen = appendTag(wireReopen, 14, WireSint)
+		wireReopen = AppendVarint(wireReopen, zigzag(5))
+		wireReopen = appendTag(wireReopen, 17, WireSubMsg)
+		wireReopen = AppendVarint(wireReopen, uint64(len(freshWire)))
+		wireReopen = append(wireReopen, freshWire...)
+
+		gotReopen := newEmpty()
+		if err := gotReopen.UnmarshalOmniBuf(wireReopen, false); err != nil {
+			t.Fatalf("editions_2026_oneof_submsg_cleared_then_reopened UnmarshalOmniBuf failed: %v", err)
+		}
+		out = append(out, makeVec(
+			"editions_2026_oneof_submsg_cleared_then_reopened",
+			"Edition 2026 oneof choice_child set, cleared by choice_int, then re-opened with only note set (must not merge stale id)",
+			wireReopen,
+		))
+
+		// 7. Explicit negative zero (-0.0) double preserving both explicit presence and IEEE-754 sign bit
+		encNegZero := NewEncoder(32)
+		encNegZero.WriteFloat64(5, math.Copysign(0, -1))
+		wireNegZero := append([]byte(nil), encNegZero.Finish()...)
+		gotNegZero := newEmpty()
+		if err := gotNegZero.UnmarshalOmniBuf(wireNegZero, false); err != nil {
+			t.Fatalf("editions_2026_explicit_neg_zero_double UnmarshalOmniBuf failed: %v", err)
+		}
+		out = append(out, makeVec(
+			"editions_2026_explicit_neg_zero_double",
+			"Edition 2026 explicit_double set to IEEE-754 negative zero (-0.0) verifying presence and sign-bit preservation",
+			wireNegZero,
+		))
+	}
+
 	return out
 }
 
@@ -368,6 +415,10 @@ func buildEditionsInvalidWireCases() []InvalidWireCase {
 		appendTag(nil, 10, WireSubMsg),
 		AppendVarint(nil, 10),
 		[]byte{0x11, 0x02},
+	)
+	wrapTag64 := cat(
+		AppendVarint(nil, (uint64(1)<<36)|(uint64(1)<<4)|uint64(WireSint)),
+		AppendVarint(nil, 2),
 	)
 	return []InvalidWireCase{
 		{
@@ -397,6 +448,13 @@ func buildEditionsInvalidWireCases() []InvalidWireCase {
 			Description: "Edition 2026 delimited_child field #10 WireSubMsg claiming 10 bytes with only 2 payload bytes",
 			Schema:      "TestEditions2026",
 			WireHex:     hex.EncodeToString(truncDelimited),
+		},
+		{
+			Name:        "editions_2026_invalid_tag_64bit_wraparound",
+			Category:    "TruncatedTag",
+			Description: "Edition 2026 9-byte tag (1<<36)|(1<<4)|WireSint that wraps to field #1 if narrowed to uint32 before bounds check",
+			Schema:      "TestEditions2026",
+			WireHex:     hex.EncodeToString(wrapTag64),
 		},
 	}
 }

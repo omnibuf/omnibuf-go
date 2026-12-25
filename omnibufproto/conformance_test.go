@@ -841,10 +841,24 @@ func TestProtobufStyleConformanceCorpus(t *testing.T) {
 	// ------------------------------------------------------------------------
 	vectors = append(vectors, buildEditionsVectors(t)...)
 
+	// ------------------------------------------------------------------------
+	// Category Q: SIMD Boundaries, 9-Byte Tags, Field #0 Merge & Depth Limits
+	// ------------------------------------------------------------------------
+	vectors = append(vectors, buildEdgeHardeningVectors(t)...)
+
+	// ------------------------------------------------------------------------
+	// Category R: Round 2 Adversarial Hardening (Overlong Field #0, All 8 Map
+	// Key Types, JSON Escaping, Decimal Float Thresholds, Empty Containers,
+	// Duplicate SubMsg Map Replacement, Segment Smuggling)
+	// ------------------------------------------------------------------------
+	vectors = append(vectors, buildRound2HardeningVectors(t)...)
+
 	allInvalid := append(buildInvalidWireCases(), buildEdgeInvalidWireCases()...)
 	allInvalid = append(allInvalid, buildReviewInvalidWireCases()...)
 	allInvalid = append(allInvalid, buildAuditInvalidWireCases()...)
 	allInvalid = append(allInvalid, buildEditionsInvalidWireCases()...)
+	allInvalid = append(allInvalid, buildEdgeHardeningInvalidWireCases()...)
+	allInvalid = append(allInvalid, buildRound2InvalidWireCases()...)
 
 	applySpecAnnotations(t, vectors, allInvalid)
 
@@ -3267,12 +3281,973 @@ func buildAuditInvalidWireCases() []InvalidWireCase {
 	}
 }
 
+func buildEdgeHardeningVectors(t *testing.T) []ConformanceVector {
+	t.Helper()
+	var out []ConformanceVector
+	cat := func(parts ...[]byte) []byte {
+		var b []byte
+		for _, p := range parts {
+			b = append(b, p...)
+		}
+		return b
+	}
+
+	// Q1: SIMD UTF-8, string-array, uint32-array, and map-key boundary stress
+	// Byte offsets: 15..16 = 2B "é" (C3 A9), 31..33 = 3B "€" (E2 82 AC), 63..66 = 4B "🚀" (F0 9F 9A 80)
+	strStraddle := strings.Repeat("a", 15) + "é" + strings.Repeat("b", 14) + "€" + strings.Repeat("c", 29) + "🚀" + "tail!"
+	uintArr := make([]uint32, 0, 35)
+	for i := uint32(0); i < 32; i++ {
+		if i == 31 {
+			uintArr = append(uintArr, 127)
+		} else {
+			uintArr = append(uintArr, i)
+		}
+	}
+	uintArr = append(uintArr, 128, 16384, math.MaxUint32)
+	strArr := []string{
+		"ascii-elem-0000", "ascii-elem-0001", "ascii-elem-0002", "ascii-elem-0003",
+		"ascii-elem-0004", "ascii-elem-0005", "ascii-elem-0006", "ascii-elem-0007",
+		"ascii-elem-0008", strings.Repeat("x", 31) + "€" + "end", "ascii-elem-0010", "",
+	}
+	mapEntries := map[string]uint64{
+		"":              0,
+		"key_01_ascii":  1,
+		"key_02_ascii":  2,
+		"key_03_ascii":  3,
+		"key_04_ascii":  4,
+		"key_05_ascii":  5,
+		"key_06_ascii":  6,
+		"key_07_ascii":  7,
+		"key_08_ascii":  8,
+		"key_🚀_utf8_09": 9,
+	}
+	msgSIMD := &TestAllTypes{
+		F1Uint32:       127,
+		F6String:       strStraddle,
+		F9StringArr:    strArr,
+		F10Uint32Arr:   uintArr,
+		F12MapStrUint:  mapEntries,
+		F20OverflowStr: strings.Repeat("Z", 65),
+	}
+	out = append(out, verifyAllTypesAcrossEngines(
+		t,
+		"simd_utf8_boundaries_straddling_16_32_64",
+		"Q_EdgeCaseHardening",
+		"UTF-8 multi-byte sequences straddling 16/32/64-byte SIMD boundaries, >=8 string array and map bulk-ASCII fallback, and 35-element 1B-to-9B uint32 array",
+		msgSIMD,
+	))
+
+	// Q2: Valid max Protobuf field number 536870911 (9-byte Prefix-Varint tag > uint32::MAX)
+	{
+		wireMaxFnum := cat(
+			appendTag(nil, 1, WireUint), AppendVarint(nil, 7),
+			AppendVarint(nil, (uint64(536870911)<<4)|uint64(WireUint)), AppendVarint(nil, 42),
+		)
+		blind, err := DecodeBlind(wireMaxFnum)
+		if err != nil {
+			t.Fatalf("[valid_max_field_number_536870911_9byte_tag] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "valid_max_field_number_536870911_9byte_tag",
+			Category:      "Q_EdgeCaseHardening",
+			Description:   "Valid TestAllTypes packet with unknown field #536870911 encoded as a 9-byte Prefix-Varint tag exceeding 32 bits",
+			Schema:        "TestAllTypes",
+			WireHex:       hex.EncodeToString(wireMaxFnum),
+			WireByteLen:   len(wireMaxFnum),
+			PresentFields: inspectPresentFields(wireMaxFnum),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// Q3: Valid 65-element WireArray(WireBoolFalse) crossing 16/32/64-byte SIMD boundaries + tail
+	{
+		boolBody := make([]byte, 0, 67)
+		boolBody = append(boolBody, WireBoolFalse)
+		boolBody = AppendVarint(boolBody, 65)
+		for i := range 65 {
+			boolBody = append(boolBody, byte(i&1))
+		}
+		wireBoolArr := cat(
+			appendTag(nil, 1, WireUint), AppendVarint(nil, 1),
+			appendTag(nil, 99, WireArray), AppendVarint(nil, uint64(len(boolBody))), boolBody,
+		)
+		blind, err := DecodeBlind(wireBoolArr)
+		if err != nil {
+			t.Fatalf("[valid_bool_array_65_elements_simd_boundary] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "valid_bool_array_65_elements_simd_boundary",
+			Category:      "Q_EdgeCaseHardening",
+			Description:   "Valid 65-element WireArray(WireBoolFalse) crossing 16/32/64-byte SIMD validation boundaries with 1-byte tail",
+			Schema:        "TestAllTypes",
+			WireHex:       hex.EncodeToString(wireBoolArr),
+			WireByteLen:   len(wireBoolArr),
+			PresentFields: inspectPresentFields(wireBoolArr),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// Q4: Single Field #0 block containing two separate Field #3 (children) maps for the same child #5 (must merge)
+	{
+		makeChildMeta := func(fnum uint64, name string) []byte {
+			var fmap []byte
+			fmap = append(fmap, WireUint, WireString)
+			fmap = AppendVarint(fmap, 1)
+			fmap = AppendVarint(fmap, fnum)
+			fmap = AppendVarint(fmap, uint64(len(name)))
+			fmap = append(fmap, name...)
+			return cat(appendTag(nil, 2, WireMap), AppendVarint(nil, uint64(len(fmap))), fmap)
+		}
+		makeChildrenMap := func(childField uint64, childMeta []byte) []byte {
+			var cmap []byte
+			cmap = append(cmap, WireUint, WireSubMsg)
+			cmap = AppendVarint(cmap, 1)
+			cmap = AppendVarint(cmap, childField)
+			cmap = AppendVarint(cmap, uint64(len(childMeta)))
+			cmap = append(cmap, childMeta...)
+			return cat(appendTag(nil, 3, WireMap), AppendVarint(nil, uint64(len(cmap))), cmap)
+		}
+		f0Body := cat(
+			makeChildrenMap(5, makeChildMeta(1, "a")),
+			makeChildrenMap(5, makeChildMeta(2, "b")),
+		)
+		sub5 := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 1), appendTag(nil, 2, WireUint), AppendVarint(nil, 2))
+		wireSingleBlockMerge := cat(
+			appendTag(nil, 0, WireSubMsg), AppendVarint(nil, uint64(len(f0Body))), f0Body,
+			appendTag(nil, 5, WireSubMsg), AppendVarint(nil, uint64(len(sub5))), sub5,
+		)
+		blind, err := DecodeBlind(wireSingleBlockMerge)
+		if err != nil {
+			t.Fatalf("[field0_single_block_two_children_maps_merge] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "field0_single_block_two_children_maps_merge",
+			Category:      "Q_EdgeCaseHardening",
+			Description:   "Single Field #0 SchemaMeta with two separate Field #3 children maps targeting child #5 verifying recursive merge",
+			Schema:        "ManualField0SingleBlockMerge",
+			WireHex:       hex.EncodeToString(wireSingleBlockMerge),
+			WireByteLen:   len(wireSingleBlockMerge),
+			PresentFields: inspectPresentFields(wireSingleBlockMerge),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// Q5: Trailing Field #0 after data fields (stream concatenation order)
+	{
+		var fmap []byte
+		fmap = append(fmap, WireUint, WireString)
+		fmap = AppendVarint(fmap, 2)
+		fmap = AppendVarint(fmap, 1)
+		fmap = AppendVarint(fmap, 5)
+		fmap = append(fmap, "alpha"...)
+		fmap = AppendVarint(fmap, 2)
+		fmap = AppendVarint(fmap, 4)
+		fmap = append(fmap, "beta"...)
+		f0Body := cat(appendTag(nil, 2, WireMap), AppendVarint(nil, uint64(len(fmap))), fmap)
+		wireTrailingF0 := cat(
+			appendTag(nil, 1, WireUint), AppendVarint(nil, 10),
+			appendTag(nil, 2, WireString), AppendVarint(nil, 2), []byte("hi"),
+			appendTag(nil, 0, WireSubMsg), AppendVarint(nil, uint64(len(f0Body))), f0Body,
+		)
+		blind, err := DecodeBlind(wireTrailingF0)
+		if err != nil {
+			t.Fatalf("[field0_trailing_after_data_fields] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "field0_trailing_after_data_fields",
+			Category:      "Q_EdgeCaseHardening",
+			Description:   "Data fields #1 and #2 appearing before a trailing Field #0 SchemaMeta verifying retroactive blind name resolution",
+			Schema:        "ManualTrailingField0",
+			WireHex:       hex.EncodeToString(wireTrailingF0),
+			WireByteLen:   len(wireTrailingF0),
+			PresentFields: inspectPresentFields(wireTrailingF0),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// Q6: Exact MaxNestingDepth = 32 nested WireSubMsg boundary (must be accepted across all tiers)
+	{
+		nested := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 9))
+		for range 32 {
+			nested = cat(appendTag(nil, 99, WireSubMsg), AppendVarint(nil, uint64(len(nested))), nested)
+		}
+		wireDepth32 := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 1), nested)
+		blind, err := DecodeBlind(wireDepth32)
+		if err != nil {
+			t.Fatalf("[valid_exact_depth_32_submsg] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "valid_exact_depth_32_submsg",
+			Category:      "Q_EdgeCaseHardening",
+			Description:   "32 nested WireSubMsg layers sitting exactly on MaxNestingDepth=32 boundary (must be accepted)",
+			Schema:        "TestAllTypes",
+			WireHex:       hex.EncodeToString(wireDepth32),
+			WireByteLen:   len(wireDepth32),
+			PresentFields: inspectPresentFields(wireDepth32),
+			ExpectedBlind: blind,
+		})
+	}
+
+	return out
+}
+
+func buildEdgeHardeningInvalidWireCases() []InvalidWireCase {
+	cat := func(parts ...[]byte) []byte {
+		var b []byte
+		for _, p := range parts {
+			b = append(b, p...)
+		}
+		return b
+	}
+
+	// 1. 9-byte tag with upper bits set: (1<<36)|(1<<4)|WireUint (wraps to field #1 if cast to uint32 first)
+	tagWrap64 := cat(
+		AppendVarint(nil, (uint64(1)<<36)|(uint64(1)<<4)|uint64(WireUint)),
+		AppendVarint(nil, 1),
+	)
+
+	// 2. WireString byteLen = (1<<32)+2 (wraps to 2 if cast to uint32 before bounds check)
+	strLenWrap64 := cat(
+		appendTag(nil, 6, WireString),
+		AppendVarint(nil, (uint64(1)<<32)+2),
+		[]byte("ab"),
+	)
+
+	// 3. WireArray(WireUint) count = (1<<32)+1 (wraps to 1 if cast to uint32 before bounds check)
+	var arrCountWrapBody []byte
+	arrCountWrapBody = append(arrCountWrapBody, WireUint)
+	arrCountWrapBody = AppendVarint(arrCountWrapBody, (uint64(1)<<32)+1)
+	arrCountWrapBody = AppendVarint(arrCountWrapBody, 1)
+	arrCountWrap64 := cat(
+		appendTag(nil, 10, WireArray),
+		AppendVarint(nil, uint64(len(arrCountWrapBody))),
+		arrCountWrapBody,
+	)
+
+	// 4. Invalid UTF-8 surrogate at SIMD offset 15 (straddling 16B boundary)
+	badUTF8Off15 := cat(
+		[]byte(strings.Repeat("a", 15)),
+		[]byte{0xED, 0xA0, 0x80},
+		[]byte(strings.Repeat("b", 16)),
+	)
+	pktUTF8Off15 := cat(appendTag(nil, 6, WireString), AppendVarint(nil, uint64(len(badUTF8Off15))), badUTF8Off15)
+
+	// 5. Invalid UTF-8 >U+10FFFF at SIMD offset 31 (straddling 32B AVX2 boundary)
+	badUTF8Off31 := cat(
+		[]byte(strings.Repeat("a", 31)),
+		[]byte{0xF4, 0x90, 0x80, 0x80},
+		[]byte(strings.Repeat("b", 32)),
+	)
+	pktUTF8Off31 := cat(appendTag(nil, 6, WireString), AppendVarint(nil, uint64(len(badUTF8Off31))), badUTF8Off31)
+
+	// 6. Invalid UTF-8 truncated 3-byte sequence right after 64-byte ASCII prefix
+	badUTF8Off64 := cat(
+		[]byte(strings.Repeat("a", 64)),
+		[]byte{0xE2, 0x82},
+	)
+	pktUTF8Off64 := cat(appendTag(nil, 6, WireString), AppendVarint(nil, uint64(len(badUTF8Off64))), badUTF8Off64)
+
+	// 7. WireArray(WireString) with >=8 elements (>64B) where element 9 has overlong UTF-8 [0xC0, 0x80]
+	var strArrBadBody []byte
+	strArrBadBody = append(strArrBadBody, WireString)
+	strArrBadBody = AppendVarint(strArrBadBody, 10)
+	for range 9 {
+		s := "valid-ascii-elem"
+		strArrBadBody = AppendVarint(strArrBadBody, uint64(len(s)))
+		strArrBadBody = append(strArrBadBody, s...)
+	}
+	badElem := []byte{'o', 'k', 0xC0, 0x80}
+	strArrBadBody = AppendVarint(strArrBadBody, uint64(len(badElem)))
+	strArrBadBody = append(strArrBadBody, badElem...)
+	pktStrArrBad := cat(appendTag(nil, 9, WireArray), AppendVarint(nil, uint64(len(strArrBadBody))), strArrBadBody)
+
+	// 8. WireMap(WireString, WireUint) with >=8 entries (>64B) where entry 9 key has surrogate [0xED, 0xA0, 0x80]
+	var mapBadBody []byte
+	mapBadBody = append(mapBadBody, WireString, WireUint)
+	mapBadBody = AppendVarint(mapBadBody, 10)
+	for i := range 9 {
+		k := fmt.Sprintf("ascii_key_%02d", i)
+		mapBadBody = AppendVarint(mapBadBody, uint64(len(k)))
+		mapBadBody = append(mapBadBody, k...)
+		mapBadBody = AppendVarint(mapBadBody, uint64(i))
+	}
+	badKey := []byte{'b', 'a', 'd', '_', 0xED, 0xA0, 0x80}
+	mapBadBody = AppendVarint(mapBadBody, uint64(len(badKey)))
+	mapBadBody = append(mapBadBody, badKey...)
+	mapBadBody = AppendVarint(mapBadBody, 9)
+	pktMapBad := cat(appendTag(nil, 12, WireMap), AppendVarint(nil, uint64(len(mapBadBody))), mapBadBody)
+
+	// 9. Duplicate Field #6 WireString where first occurrence has invalid UTF-8 [0xFF, 0xFE] and second is valid "ok"
+	pktDupBadUTF8 := cat(
+		appendTag(nil, 6, WireString), AppendVarint(nil, 2), []byte{0xFF, 0xFE},
+		appendTag(nil, 6, WireString), AppendVarint(nil, 2), []byte("ok"),
+	)
+
+	// 10. 65-element WireArray(WireBoolFalse) where first 64 bytes are valid and tail byte 64 is 0x02
+	boolBadBody := make([]byte, 0, 67)
+	boolBadBody = append(boolBadBody, WireBoolFalse)
+	boolBadBody = AppendVarint(boolBadBody, 65)
+	for i := range 64 {
+		boolBadBody = append(boolBadBody, byte(i&1))
+	}
+	boolBadBody = append(boolBadBody, 0x02)
+	pktBoolBad64 := cat(appendTag(nil, 99, WireArray), AppendVarint(nil, uint64(len(boolBadBody))), boolBadBody)
+
+	// 11. 33-element WireArray(WireUint): 32 valid 1-byte varints + reserved byte 0x08 at element 32
+	var uintBad32Body []byte
+	uintBad32Body = append(uintBad32Body, WireUint)
+	uintBad32Body = AppendVarint(uintBad32Body, 33)
+	for i := uint64(0); i < 32; i++ {
+		uintBad32Body = AppendVarint(uintBad32Body, i)
+	}
+	uintBad32Body = append(uintBad32Body, 0x08)
+	pktUintBad32 := cat(appendTag(nil, 10, WireArray), AppendVarint(nil, uint64(len(uintBad32Body))), uintBad32Body)
+
+	// 12. 32-element WireArray(WireUint) with 1 trailing byte inside byteLen after 32 valid 1-byte varints
+	var uintTrail32Body []byte
+	uintTrail32Body = append(uintTrail32Body, WireUint)
+	uintTrail32Body = AppendVarint(uintTrail32Body, 32)
+	for i := uint64(0); i < 32; i++ {
+		uintTrail32Body = AppendVarint(uintTrail32Body, i)
+	}
+	uintTrail32Body = append(uintTrail32Body, 0x01)
+	pktUintTrail32 := cat(appendTag(nil, 10, WireArray), AppendVarint(nil, uint64(len(uintTrail32Body))), uintTrail32Body)
+
+	// 13. WireMap(WireUint, WireBoolFalse) with invalid bool VALUE byte 0x02
+	var mapBoolValBody []byte
+	mapBoolValBody = append(mapBoolValBody, WireUint, WireBoolFalse)
+	mapBoolValBody = AppendVarint(mapBoolValBody, 1)
+	mapBoolValBody = AppendVarint(mapBoolValBody, 1)
+	mapBoolValBody = append(mapBoolValBody, 0x02)
+	pktMapBoolVal := cat(appendTag(nil, 99, WireMap), AppendVarint(nil, uint64(len(mapBoolValBody))), mapBoolValBody)
+
+	// 14. Mixed container nesting depth 33 (11 cycles of SubMsg -> Array(Map) -> Map(Uint, SubMsg) = 33 containers)
+	mixed := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 7))
+	for range 11 {
+		// Wrap inner SubMsg payload into a WireMap(WireUint -> WireSubMsg) body
+		var mBody []byte
+		mBody = append(mBody, WireUint, WireSubMsg)
+		mBody = AppendVarint(mBody, 1)
+		mBody = AppendVarint(mBody, 1)
+		mBody = AppendVarint(mBody, uint64(len(mixed)))
+		mBody = append(mBody, mixed...)
+		// Wrap that WireMap into a WireArray(WireMap) body
+		var aBody []byte
+		aBody = append(aBody, WireMap)
+		aBody = AppendVarint(aBody, 1)
+		aBody = AppendVarint(aBody, uint64(len(mBody)))
+		aBody = append(aBody, mBody...)
+		// Put that WireArray as field #99 inside a WireSubMsg payload
+		mixed = cat(appendTag(nil, 99, WireArray), AppendVarint(nil, uint64(len(aBody))), aBody)
+	}
+	pktMixedDepth33 := cat(appendTag(nil, 99, WireSubMsg), AppendVarint(nil, uint64(len(mixed))), mixed)
+
+	// 15. Field #0 SchemaMeta with wrong wire type (WireUint) on field #1 (type_name)
+	f0WrongTypeNameBody := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 1))
+	pktF0WrongTypeName := cat(
+		appendTag(nil, 0, WireSubMsg), AppendVarint(nil, uint64(len(f0WrongTypeNameBody))), f0WrongTypeNameBody,
+		appendTag(nil, 1, WireUint), AppendVarint(nil, 1),
+	)
+
+	// 16. Field #0 SchemaMeta containing a nested Field #0
+	f0NestedBody := cat(appendTag(nil, 0, WireSubMsg), AppendVarint(nil, 0))
+	pktF0Nested := cat(
+		appendTag(nil, 0, WireSubMsg), AppendVarint(nil, uint64(len(f0NestedBody))), f0NestedBody,
+		appendTag(nil, 1, WireUint), AppendVarint(nil, 1),
+	)
+
+	return []InvalidWireCase{
+		{
+			Name:        "invalid_tag_64bit_upper_bits_wraparound",
+			Category:    "TruncatedTag",
+			Description: "9-byte Prefix-Varint tag (1<<36)|(1<<4)|WireUint wrapping to field #1 if cast to uint32 before >536870911 check",
+			WireHex:     hex.EncodeToString(tagWrap64),
+		},
+		{
+			Name:        "invalid_string_len_64bit_wraparound",
+			Category:    "LengthOutOfBounds",
+			Description: "Field #6 WireString with 9-byte byteLen=(1<<32)+2 wrapping to 2 if narrowed to uint32 before bounds check",
+			WireHex:     hex.EncodeToString(strLenWrap64),
+		},
+		{
+			Name:        "invalid_array_count_64bit_wraparound",
+			Category:    "CorruptWireArray",
+			Description: "Field #10 WireArray(WireUint) with 9-byte count=(1<<32)+1 wrapping to 1 if narrowed to uint32 before bounds check",
+			WireHex:     hex.EncodeToString(arrCountWrap64),
+		},
+		{
+			Name:        "invalid_utf8_simd_offset_15_surrogate",
+			Category:    "InvalidUTF8",
+			Description: "Field #6 WireString with UTF-16 surrogate [0xED,0xA0,0x80] straddling the 16-byte SIMD lane boundary at offset 15",
+			WireHex:     hex.EncodeToString(pktUTF8Off15),
+		},
+		{
+			Name:        "invalid_utf8_simd_offset_31_above_max",
+			Category:    "InvalidUTF8",
+			Description: "Field #6 WireString with >U+10FFFF [0xF4,0x90,0x80,0x80] straddling the 32-byte SIMD lane boundary at offset 31",
+			WireHex:     hex.EncodeToString(pktUTF8Off31),
+		},
+		{
+			Name:        "invalid_utf8_simd_offset_64_tail_truncated",
+			Category:    "InvalidUTF8",
+			Description: "Field #6 WireString with 64 ASCII bytes followed by truncated 3-byte UTF-8 sequence [0xE2,0x82] in the SIMD tail",
+			WireHex:     hex.EncodeToString(pktUTF8Off64),
+		},
+		{
+			Name:        "invalid_utf8_simd_string_array_past_64b",
+			Category:    "InvalidUTF8",
+			Description: "Field #9 WireArray(WireString) with 10 elements (>64B) where element 9 contains overlong UTF-8 [0xC0,0x80]",
+			WireHex:     hex.EncodeToString(pktStrArrBad),
+		},
+		{
+			Name:        "invalid_utf8_simd_map_key_past_64b",
+			Category:    "InvalidUTF8",
+			Description: "Field #12 WireMap(WireString,WireUint) with 10 entries (>64B) where entry 9 key contains surrogate [0xED,0xA0,0x80]",
+			WireHex:     hex.EncodeToString(pktMapBad),
+		},
+		{
+			Name:        "invalid_utf8_overwritten_duplicate_string",
+			Category:    "InvalidUTF8",
+			Description: "Duplicate Field #6 WireString where first occurrence has invalid UTF-8 [0xFF,0xFE] and second is valid 'ok'",
+			WireHex:     hex.EncodeToString(pktDupBadUTF8),
+		},
+		{
+			Name:        "invalid_bool_array_simd_offset_64_byte_0x02",
+			Category:    "CorruptWireArray",
+			Description: "65-element WireArray(WireBoolFalse) with 64 valid bytes followed by invalid bool byte 0x02 in the SIMD tail",
+			WireHex:     hex.EncodeToString(pktBoolBad64),
+		},
+		{
+			Name:        "invalid_uint32_array_simd_offset_32_reserved_0x08",
+			Category:    "CorruptWireArray",
+			Description: "33-element WireArray(WireUint) with 32 valid 1-byte varints followed by reserved Prefix-Varint byte 0x08 at element 32",
+			WireHex:     hex.EncodeToString(pktUintBad32),
+		},
+		{
+			Name:        "invalid_uint32_array_simd_trailing_byte",
+			Category:    "CorruptWireArray",
+			Description: "32-element WireArray(WireUint) with 32 valid 1-byte varints plus 1 trailing byte inside byteLen",
+			WireHex:     hex.EncodeToString(pktUintTrail32),
+		},
+		{
+			Name:        "invalid_map_bool_value_byte_0x02",
+			Category:    "CorruptWireMap",
+			Description: "WireMap(WireUint,WireBoolFalse) containing an invalid bool value byte 0x02",
+			WireHex:     hex.EncodeToString(pktMapBoolVal),
+		},
+		{
+			Name:        "invalid_mixed_container_depth_33",
+			Category:    "MaliciousDepthBomb",
+			Description: "Mixed SubMsg/Array/Map nesting reaching combined depth 33 (> MaxNestingDepth=32) while each kind alone is <=11",
+			WireHex:     hex.EncodeToString(pktMixedDepth33),
+		},
+		{
+			Name:        "invalid_field0_wrong_wire_type_on_type_name",
+			Category:    "CorruptField0",
+			Description: "Field #0 SchemaMeta with field #1 (type_name) encoded as WireUint instead of WireString",
+			WireHex:     hex.EncodeToString(pktF0WrongTypeName),
+		},
+		{
+			Name:        "invalid_field0_nested_field0",
+			Category:    "CorruptField0",
+			Description: "Field #0 SchemaMeta containing a forbidden nested Field #0 inside its body",
+			WireHex:     hex.EncodeToString(pktF0Nested),
+		},
+	}
+}
+
+func buildRound2HardeningVectors(t *testing.T) []ConformanceVector {
+	t.Helper()
+	var out []ConformanceVector
+	cat := func(parts ...[]byte) []byte {
+		var b []byte
+		for _, p := range parts {
+			b = append(b, p...)
+		}
+		return b
+	}
+	le32 := func(v uint32) []byte {
+		var b [4]byte
+		b[0] = byte(v)
+		b[1] = byte(v >> 8)
+		b[2] = byte(v >> 16)
+		b[3] = byte(v >> 24)
+		return b[:]
+	}
+	le64 := func(v uint64) []byte {
+		var b [8]byte
+		for i := range 8 {
+			b[i] = byte(v >> (8 * i))
+		}
+		return b[:]
+	}
+
+	// R1: Overlong 2-byte and 9-byte Field #0 tags + empty type_name preservation
+	{
+		var fmap1 []byte
+		fmap1 = append(fmap1, WireUint, WireString)
+		fmap1 = AppendVarint(fmap1, 1)
+		fmap1 = AppendVarint(fmap1, 1)
+		fmap1 = AppendVarint(fmap1, 1)
+		fmap1 = append(fmap1, 'a')
+		f0Body1 := cat(
+			appendTag(nil, 1, WireString), AppendVarint(nil, 8), []byte("Overlong"),
+			appendTag(nil, 2, WireMap), AppendVarint(nil, uint64(len(fmap1))), fmap1,
+		)
+
+		var fmap2 []byte
+		fmap2 = append(fmap2, WireUint, WireString)
+		fmap2 = AppendVarint(fmap2, 1)
+		fmap2 = AppendVarint(fmap2, 2)
+		fmap2 = AppendVarint(fmap2, 1)
+		fmap2 = append(fmap2, 'b')
+		f0Body2 := cat(
+			appendTag(nil, 1, WireString), AppendVarint(nil, 0), // empty type_name must NOT erase "Overlong"
+			appendTag(nil, 2, WireMap), AppendVarint(nil, uint64(len(fmap2))), fmap2,
+		)
+
+		tag2B := []byte{(WireSubMsg << 2) | 2, 0x00} // overlong 2-byte Field #0 tag (0x32, 0x00)
+		tag9B := []byte{0x00, WireSubMsg, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}
+		wireOverlongF0 := cat(
+			tag2B, AppendVarint(nil, uint64(len(f0Body1))), f0Body1,
+			tag9B, AppendVarint(nil, uint64(len(f0Body2))), f0Body2,
+			appendTag(nil, 1, WireUint), AppendVarint(nil, 7),
+			appendTag(nil, 2, WireString), AppendVarint(nil, 2), []byte("ok"),
+		)
+		blind, err := DecodeBlind(wireOverlongF0)
+		if err != nil {
+			t.Fatalf("[overlong_field0_tag_2b_and_9b] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "overlong_field0_tag_2b_and_9b",
+			Category:      "R_Round2Hardening",
+			Description:   "Overlong 2-byte and 9-byte Field #0 tags with empty second type_name preserving earlier schema names",
+			Schema:        "ManualOverlongField0",
+			WireHex:       hex.EncodeToString(wireOverlongF0),
+			WireByteLen:   len(wireOverlongF0),
+			PresentFields: inspectPresentFields(wireOverlongF0),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// R2: All 8 valid WireMap key types with extreme signed/unsigned values
+	{
+		wrapMap := func(fnum uint16, kwt, vwt uint8, count uint64, entries []byte) []byte {
+			body := cat([]byte{kwt, vwt}, AppendVarint(nil, count), entries)
+			return cat(appendTag(nil, fnum, WireMap), AppendVarint(nil, uint64(len(body))), body)
+		}
+		wireAll8Maps := cat(
+			// #1: WireUint -> WireUint (0 and uint64_max)
+			wrapMap(1, WireUint, WireUint, 2, cat(
+				AppendVarint(nil, 0), AppendVarint(nil, 1),
+				AppendVarint(nil, math.MaxUint64), AppendVarint(nil, 2),
+			)),
+			// #2: WireSint -> WireUint (int64_min and int64_max)
+			wrapMap(2, WireSint, WireUint, 2, cat(
+				AppendVarint(nil, EncodeZigZag(math.MinInt64)), AppendVarint(nil, 3),
+				AppendVarint(nil, EncodeZigZag(math.MaxInt64)), AppendVarint(nil, 4),
+			)),
+			// #3: WireBoolFalse -> WireUint (false, true)
+			wrapMap(3, WireBoolFalse, WireUint, 2, cat(
+				[]byte{0x00}, AppendVarint(nil, 5),
+				[]byte{0x01}, AppendVarint(nil, 6),
+			)),
+			// #4: WireFixed32 -> WireUint (0xFFFFFFFF unsigned = 4294967295)
+			wrapMap(4, WireFixed32, WireUint, 1, cat(
+				le32(0xFFFFFFFF), AppendVarint(nil, 7),
+			)),
+			// #5: WireSfixed32 -> WireUint (-1 and int32_min)
+			wrapMap(5, WireSfixed32, WireUint, 2, cat(
+				le32(0xFFFFFFFF), AppendVarint(nil, 8),
+				le32(0x80000000), AppendVarint(nil, 9),
+			)),
+			// #6: WireFixed64 -> WireUint (uint64_max unsigned)
+			wrapMap(6, WireFixed64, WireUint, 1, cat(
+				le64(math.MaxUint64), AppendVarint(nil, 10),
+			)),
+			// #7: WireSfixed64 -> WireUint (int64_min and -1)
+			wrapMap(7, WireSfixed64, WireUint, 2, cat(
+				le64(0x8000000000000000), AppendVarint(nil, 11),
+				le64(0xFFFFFFFFFFFFFFFF), AppendVarint(nil, 12),
+			)),
+			// #8: WireString -> WireUint (empty string and "k")
+			wrapMap(8, WireString, WireUint, 2, cat(
+				AppendVarint(nil, 0), AppendVarint(nil, 13),
+				AppendVarint(nil, 1), []byte("k"), AppendVarint(nil, 14),
+			)),
+		)
+		blind, err := DecodeBlind(wireAll8Maps)
+		if err != nil {
+			t.Fatalf("[blind_all_8_map_key_types_extremes] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "blind_all_8_map_key_types_extremes",
+			Category:      "R_Round2Hardening",
+			Description:   "All 8 valid WireMap key wire types with extreme signed and unsigned 32/64-bit boundaries",
+			Schema:        "ManualAll8MapKeys",
+			WireHex:       hex.EncodeToString(wireAll8Maps),
+			WireByteLen:   len(wireAll8Maps),
+			PresentFields: inspectPresentFields(wireAll8Maps),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// R3: JSON control-character escaping (\x00..\x1f, quote, backslash) in values, map keys, and Field #0 names
+	{
+		ctrlName := "f\"\\\n\t\x00\x1f"
+		ctrlVal := "v\x00\x08\x0c\n\r\t\x1f\"\\"
+		var fmap []byte
+		fmap = append(fmap, WireUint, WireString)
+		fmap = AppendVarint(fmap, 1)
+		fmap = AppendVarint(fmap, 1)
+		fmap = AppendVarint(fmap, uint64(len(ctrlName)))
+		fmap = append(fmap, ctrlName...)
+		f0Body := cat(appendTag(nil, 2, WireMap), AppendVarint(nil, uint64(len(fmap))), fmap)
+
+		var mBody []byte
+		mBody = append(mBody, WireString, WireString)
+		mBody = AppendVarint(mBody, 1)
+		mBody = AppendVarint(mBody, uint64(len(ctrlName)))
+		mBody = append(mBody, ctrlName...)
+		mBody = AppendVarint(mBody, uint64(len(ctrlVal)))
+		mBody = append(mBody, ctrlVal...)
+
+		wireCtrl := cat(
+			appendTag(nil, 0, WireSubMsg), AppendVarint(nil, uint64(len(f0Body))), f0Body,
+			appendTag(nil, 1, WireString), AppendVarint(nil, uint64(len(ctrlVal))), []byte(ctrlVal),
+			appendTag(nil, 2, WireMap), AppendVarint(nil, uint64(len(mBody))), mBody,
+		)
+		blind, err := DecodeBlind(wireCtrl)
+		if err != nil {
+			t.Fatalf("[blind_json_control_chars_and_field0_escaping] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "blind_json_control_chars_and_field0_escaping",
+			Category:      "R_Round2Hardening",
+			Description:   "RFC 8259 control characters, quotes, and backslashes in WireString values, WireMap keys, and Field #0 names",
+			Schema:        "ManualJsonEscaping",
+			WireHex:       hex.EncodeToString(wireCtrl),
+			WireByteLen:   len(wireCtrl),
+			PresentFields: inspectPresentFields(wireCtrl),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// R4: Decimal float formatting inside [1e-6, 1e21) (1e-5, 1e16), canonical -0, and unsigned Fixed32/Fixed64 arrays
+	{
+		f32ArrBody := cat([]byte{WireFixed32}, AppendVarint(nil, 1), le32(0xFFFFFFFF))
+		f64ArrBody := cat([]byte{WireFixed64}, AppendVarint(nil, 1), le64(math.MaxUint64))
+		wireFloatThresh := cat(
+			appendTag(nil, 1, WireFloat64), le64(math.Float64bits(1e-5)),
+			appendTag(nil, 2, WireFloat32), le32(math.Float32bits(1e-5)),
+			appendTag(nil, 3, WireFloat64), le64(math.Float64bits(1e16)),
+			appendTag(nil, 4, WireFloat64), le64(math.Float64bits(math.Copysign(0, -1))),
+			appendTag(nil, 5, WireArray), AppendVarint(nil, uint64(len(f32ArrBody))), f32ArrBody,
+			appendTag(nil, 6, WireArray), AppendVarint(nil, uint64(len(f64ArrBody))), f64ArrBody,
+		)
+		blind, err := DecodeBlind(wireFloatThresh)
+		if err != nil {
+			t.Fatalf("[blind_float_decimal_threshold_1e_minus_5] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "blind_float_decimal_threshold_1e_minus_5",
+			Category:      "R_Round2Hardening",
+			Description:   "Blind JSON decimal formatting for 1e-5 and 1e16 inside [1e-6, 1e21), canonical -0, and unsigned Fixed32/Fixed64 arrays",
+			Schema:        "ManualFloatThreshold",
+			WireHex:       hex.EncodeToString(wireFloatThresh),
+			WireByteLen:   len(wireFloatThresh),
+			PresentFields: inspectPresentFields(wireFloatThresh),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// R5: Empty (count=0) WireArray(WireExtended) and WireMap(WireString, WireExtended)
+	{
+		arrExt0 := []byte{WireExtended, 0x01} // elemWT=15, count=0
+		mapExt0 := []byte{WireString, WireExtended, 0x01}
+		wireEmptyExt := cat(
+			appendTag(nil, 1, WireArray), AppendVarint(nil, uint64(len(arrExt0))), arrExt0,
+			appendTag(nil, 2, WireMap), AppendVarint(nil, uint64(len(mapExt0))), mapExt0,
+		)
+		blind, err := DecodeBlind(wireEmptyExt)
+		if err != nil {
+			t.Fatalf("[blind_empty_extended_containers] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "blind_empty_extended_containers",
+			Category:      "R_Round2Hardening",
+			Description:   "Empty (count=0) WireArray(WireExtended) and WireMap(WireString, WireExtended) decoding cleanly as [] and {}",
+			Schema:        "ManualEmptyExtendedContainers",
+			WireHex:       hex.EncodeToString(wireEmptyExt),
+			WireByteLen:   len(wireEmptyExt),
+			PresentFields: inspectPresentFields(wireEmptyExt),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// R6: WireMap(WireString, WireSubMsg) with duplicate key must REPLACE entire submessage value (not merge)
+	{
+		sub1 := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 1), appendTag(nil, 2, WireString), AppendVarint(nil, 5), []byte("stale"))
+		sub2 := cat(appendTag(nil, 2, WireString), AppendVarint(nil, 5), []byte("fresh"))
+		var mBody []byte
+		mBody = append(mBody, WireString, WireSubMsg)
+		mBody = AppendVarint(mBody, 2)
+		mBody = AppendVarint(mBody, 1)
+		mBody = append(mBody, 'k')
+		mBody = AppendVarint(mBody, uint64(len(sub1)))
+		mBody = append(mBody, sub1...)
+		mBody = AppendVarint(mBody, 1)
+		mBody = append(mBody, 'k')
+		mBody = AppendVarint(mBody, uint64(len(sub2)))
+		mBody = append(mBody, sub2...)
+		wireDupSubMap := cat(appendTag(nil, 1, WireMap), AppendVarint(nil, uint64(len(mBody))), mBody)
+		blind, err := DecodeBlind(wireDupSubMap)
+		if err != nil {
+			t.Fatalf("[wire_map_submsg_dup_key_replaces_not_merges] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "wire_map_submsg_dup_key_replaces_not_merges",
+			Category:      "R_Round2Hardening",
+			Description:   "Duplicate key inside WireMap(WireString, WireSubMsg) verifying full value replacement rather than submessage merge",
+			Schema:        "ManualMapSubMsgDupKey",
+			WireHex:       hex.EncodeToString(wireDupSubMap),
+			WireByteLen:   len(wireDupSubMap),
+			PresentFields: inspectPresentFields(wireDupSubMap),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// R7: Empty WireArray and WireMap (count=0) concatenated AFTER non-empty occurrences on TestAllTypes (all 4 tiers)
+	{
+		base, err := MarshalDeterministic(&TestAllTypes{
+			F1Uint32:      5,
+			F9StringArr:   []string{"a", "b"},
+			F10Uint32Arr:  []uint32{1, 2},
+			F11SubMsgArr:  []AllTypesSubMsg{{ID: 1, Label: "x"}},
+			F12MapStrUint: map[string]uint64{"a": 1},
+		})
+		if err != nil {
+			t.Fatalf("[empty_containers_concat_after_nonempty] Marshal failed: %v", err)
+		}
+		wireConcatEmpty := cat(
+			base,
+			appendTag(nil, 9, WireArray), AppendVarint(nil, 2), []byte{WireString, 0x01},
+			appendTag(nil, 10, WireArray), AppendVarint(nil, 2), []byte{WireUint, 0x01},
+			appendTag(nil, 11, WireArray), AppendVarint(nil, 2), []byte{WireSubMsg, 0x01},
+			appendTag(nil, 12, WireMap), AppendVarint(nil, 3), []byte{WireString, WireUint, 0x01},
+		)
+		blind, err := DecodeBlind(wireConcatEmpty)
+		if err != nil {
+			t.Fatalf("[empty_containers_concat_after_nonempty] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "empty_containers_concat_after_nonempty",
+			Category:      "R_Round2Hardening",
+			Description:   "Empty (count=0) WireArray and WireMap concatenated after non-empty occurrences verifying earlier entries are preserved",
+			Schema:        "TestAllTypes",
+			WireHex:       hex.EncodeToString(wireConcatEmpty),
+			WireByteLen:   len(wireConcatEmpty),
+			PresentFields: inspectPresentFields(wireConcatEmpty),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// R8: Nested WireSubMsg concatenated twice where segment 1 has Field #0 and segment 2 has data fields
+	{
+		var fmap []byte
+		fmap = append(fmap, WireUint, WireString)
+		fmap = AppendVarint(fmap, 1)
+		fmap = AppendVarint(fmap, 1)
+		fmap = AppendVarint(fmap, 5)
+		fmap = append(fmap, "alpha"...)
+		f0Body := cat(appendTag(nil, 2, WireMap), AppendVarint(nil, uint64(len(fmap))), fmap)
+		seg1 := cat(appendTag(nil, 0, WireSubMsg), AppendVarint(nil, uint64(len(f0Body))), f0Body)
+		seg2 := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 42))
+		wireNestedF0 := cat(
+			appendTag(nil, 8, WireSubMsg), AppendVarint(nil, uint64(len(seg1))), seg1,
+			appendTag(nil, 8, WireSubMsg), AppendVarint(nil, uint64(len(seg2))), seg2,
+		)
+		blind, err := DecodeBlind(wireNestedF0)
+		if err != nil {
+			t.Fatalf("[nested_submsg_concat_field0_then_data] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "nested_submsg_concat_field0_then_data",
+			Category:      "R_Round2Hardening",
+			Description:   "Concatenated nested WireSubMsg where segment 1 carries Field #0 and segment 2 carries data resolved by segment 1 schema",
+			Schema:        "ManualNestedConcatF0",
+			WireHex:       hex.EncodeToString(wireNestedF0),
+			WireByteLen:   len(wireNestedF0),
+			PresentFields: inspectPresentFields(wireNestedF0),
+			ExpectedBlind: blind,
+		})
+	}
+
+	// R9: Concatenated F8SubMsg + duplicate keys inside F12MapStrUint + empty string/submsg array elements (all 4 tiers)
+	{
+		subSeg1 := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 10), appendTag(nil, 2, WireString), AppendVarint(nil, 2), []byte("s1"))
+		subSeg2 := cat(appendTag(nil, 2, WireString), AppendVarint(nil, 2), []byte("s2"), appendTag(nil, 3, WireBoolTrue))
+		var dupMapBody []byte
+		dupMapBody = append(dupMapBody, WireString, WireUint)
+		dupMapBody = AppendVarint(dupMapBody, 3)
+		dupMapBody = AppendVarint(dupMapBody, 3)
+		dupMapBody = append(dupMapBody, "dup"...)
+		dupMapBody = AppendVarint(dupMapBody, 1)
+		dupMapBody = AppendVarint(dupMapBody, 4)
+		dupMapBody = append(dupMapBody, "keep"...)
+		dupMapBody = AppendVarint(dupMapBody, 2)
+		dupMapBody = AppendVarint(dupMapBody, 3)
+		dupMapBody = append(dupMapBody, "dup"...)
+		dupMapBody = AppendVarint(dupMapBody, 99)
+
+		var strArrBody []byte
+		strArrBody = append(strArrBody, WireString)
+		strArrBody = AppendVarint(strArrBody, 3)
+		strArrBody = AppendVarint(strArrBody, 0)
+		strArrBody = AppendVarint(strArrBody, 1)
+		strArrBody = append(strArrBody, 'x')
+		strArrBody = AppendVarint(strArrBody, 0)
+
+		midSub := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 7), appendTag(nil, 2, WireString), AppendVarint(nil, 3), []byte("mid"))
+		var subArrBody []byte
+		subArrBody = append(subArrBody, WireSubMsg)
+		subArrBody = AppendVarint(subArrBody, 3)
+		subArrBody = AppendVarint(subArrBody, 0)
+		subArrBody = AppendVarint(subArrBody, uint64(len(midSub)))
+		subArrBody = append(subArrBody, midSub...)
+		subArrBody = AppendVarint(subArrBody, 0)
+
+		wireMix := cat(
+			appendTag(nil, 8, WireSubMsg), AppendVarint(nil, uint64(len(subSeg1))), subSeg1,
+			appendTag(nil, 9, WireArray), AppendVarint(nil, uint64(len(strArrBody))), strArrBody,
+			appendTag(nil, 11, WireArray), AppendVarint(nil, uint64(len(subArrBody))), subArrBody,
+			appendTag(nil, 12, WireMap), AppendVarint(nil, uint64(len(dupMapBody))), dupMapBody,
+			appendTag(nil, 8, WireSubMsg), AppendVarint(nil, uint64(len(subSeg2))), subSeg2,
+		)
+		blind, err := DecodeBlind(wireMix)
+		if err != nil {
+			t.Fatalf("[concat_submsg_and_dup_map_keys_all_tiers] DecodeBlind failed: %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "concat_submsg_and_dup_map_keys_all_tiers",
+			Category:      "R_Round2Hardening",
+			Description:   "Concatenated F8SubMsg, duplicate F12MapStrUint keys, and interspersed empty elements in string and submessage arrays",
+			Schema:        "TestAllTypes",
+			WireHex:       hex.EncodeToString(wireMix),
+			WireByteLen:   len(wireMix),
+			PresentFields: inspectPresentFields(wireMix),
+			ExpectedBlind: blind,
+		})
+	}
+
+	return out
+}
+
+func buildRound2InvalidWireCases() []InvalidWireCase {
+	cat := func(parts ...[]byte) []byte {
+		var b []byte
+		for _, p := range parts {
+			b = append(b, p...)
+		}
+		return b
+	}
+
+	// 1. WireSubMsg segment boundary smuggling: two F8SubMsg segments (0x21 + 0x55) that fuse into valid field #1 = 42 if not validated independently
+	smuggle := cat(
+		appendTag(nil, 8, WireSubMsg), AppendVarint(nil, 1), []byte{0x21},
+		appendTag(nil, 8, WireSubMsg), AppendVarint(nil, 1), []byte{0x55},
+	)
+
+	// 2. WireArray(WireExtended) with count=1 and ByteLen=0 element (missing 1B ExtType)
+	arrExtZeroBody := []byte{WireExtended, 0x03, 0x01} // elemWT=15, count=1, elem ByteLen=0
+	pktArrExtZero := cat(appendTag(nil, 99, WireArray), AppendVarint(nil, uint64(len(arrExtZeroBody))), arrExtZeroBody)
+
+	// 3. WireMap(WireUint, WireExtended) with count=1 and ByteLen=0 value
+	mapExtZeroBody := []byte{WireUint, WireExtended, 0x03, 0x03, 0x01}
+	pktMapExtZero := cat(appendTag(nil, 99, WireMap), AppendVarint(nil, uint64(len(mapExtZeroBody))), mapExtZeroBody)
+
+	// 4. F11SubMsgArr with 2 valid elements followed by element 2 containing surrogate UTF-8
+	elemOk1 := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 1), appendTag(nil, 2, WireString), AppendVarint(nil, 1), []byte("a"))
+	elemOk2 := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 2), appendTag(nil, 2, WireString), AppendVarint(nil, 1), []byte("b"))
+	elemBad3 := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 3), appendTag(nil, 2, WireString), AppendVarint(nil, 3), []byte{0xED, 0xA0, 0x80})
+	var subArrBad3 []byte
+	subArrBad3 = append(subArrBad3, WireSubMsg)
+	subArrBad3 = AppendVarint(subArrBad3, 3)
+	subArrBad3 = AppendVarint(subArrBad3, uint64(len(elemOk1)))
+	subArrBad3 = append(subArrBad3, elemOk1...)
+	subArrBad3 = AppendVarint(subArrBad3, uint64(len(elemOk2)))
+	subArrBad3 = append(subArrBad3, elemOk2...)
+	subArrBad3 = AppendVarint(subArrBad3, uint64(len(elemBad3)))
+	subArrBad3 = append(subArrBad3, elemBad3...)
+	pktSubArrBad3 := cat(appendTag(nil, 11, WireArray), AppendVarint(nil, uint64(len(subArrBad3))), subArrBad3)
+
+	// 5. Unknown WireMap(WireString, WireSubMsg) where entry 1 value submsg has a truncated 2-byte varint
+	valOk := cat(appendTag(nil, 1, WireUint), AppendVarint(nil, 1))
+	valBad := []byte{0x21, 0x02}
+	var mapSubBadBody []byte
+	mapSubBadBody = append(mapSubBadBody, WireString, WireSubMsg)
+	mapSubBadBody = AppendVarint(mapSubBadBody, 2)
+	mapSubBadBody = AppendVarint(mapSubBadBody, 1)
+	mapSubBadBody = append(mapSubBadBody, 'a')
+	mapSubBadBody = AppendVarint(mapSubBadBody, uint64(len(valOk)))
+	mapSubBadBody = append(mapSubBadBody, valOk...)
+	mapSubBadBody = AppendVarint(mapSubBadBody, 1)
+	mapSubBadBody = append(mapSubBadBody, 'b')
+	mapSubBadBody = AppendVarint(mapSubBadBody, uint64(len(valBad)))
+	mapSubBadBody = append(mapSubBadBody, valBad...)
+	pktMapSubBad := cat(appendTag(nil, 99, WireMap), AppendVarint(nil, uint64(len(mapSubBadBody))), mapSubBadBody)
+
+	// 6. Overlong 2-byte Field #0 tag with wrong wire type WireUint (0x02, 0x00) + value 0 + valid Field #1
+	pktOverlongF0WrongWT := cat([]byte{0x02, 0x00, 0x01}, appendTag(nil, 1, WireUint), AppendVarint(nil, 42))
+
+	return []InvalidWireCase{
+		{
+			Name:        "invalid_submsg_segment_boundary_smuggling",
+			Category:    "CorruptSubMsg",
+			Description: "Two F8SubMsg segments [0x21] and [0x55] that fuse into valid field #1=42 if not validated independently per segment",
+			WireHex:     hex.EncodeToString(smuggle),
+		},
+		{
+			Name:        "invalid_wire_array_extended_zero_len_element",
+			Category:    "CorruptWireExtended",
+			Description: "WireArray(WireExtended) with count=1 and element ByteLen=0 (missing mandatory 1-byte ExtType)",
+			WireHex:     hex.EncodeToString(pktArrExtZero),
+		},
+		{
+			Name:        "invalid_wire_map_extended_zero_len_value",
+			Category:    "CorruptWireExtended",
+			Description: "WireMap(WireUint, WireExtended) with count=1 and value ByteLen=0 (missing mandatory 1-byte ExtType)",
+			WireHex:     hex.EncodeToString(pktMapExtZero),
+		},
+		{
+			Name:        "invalid_submsg_array_elem2_bad_utf8",
+			Category:    "InvalidUTF8",
+			Description: "F11SubMsgArr with 2 valid elements followed by element 2 containing surrogate UTF-8 [0xED,0xA0,0x80]",
+			WireHex:     hex.EncodeToString(pktSubArrBad3),
+		},
+		{
+			Name:        "invalid_map_submsg_val_truncated",
+			Category:    "CorruptSubMsg",
+			Description: "WireMap(WireString, WireSubMsg) where entry 0 is valid and entry 1 value submessage has a truncated varint",
+			WireHex:     hex.EncodeToString(pktMapSubBad),
+		},
+		{
+			Name:        "invalid_overlong_field0_wrong_wire_type",
+			Category:    "CorruptField0",
+			Description: "Overlong 2-byte Field #0 tag (0x02,0x00) with wrong wire type WireUint before valid Field #1",
+			WireHex:     hex.EncodeToString(pktOverlongF0WrongWT),
+		},
+	}
+}
+
 // Spec: §10 (#sec-10) -- validity and rejection rules across DecodeBlind and schema-aware decoders.
 func TestMalformedWireRejectionConformance(t *testing.T) {
 	cases := append(buildInvalidWireCases(), buildEdgeInvalidWireCases()...)
 	cases = append(cases, buildReviewInvalidWireCases()...)
 	cases = append(cases, buildAuditInvalidWireCases()...)
 	cases = append(cases, buildEditionsInvalidWireCases()...)
+	cases = append(cases, buildEdgeHardeningInvalidWireCases()...)
+	cases = append(cases, buildRound2InvalidWireCases()...)
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			raw, err := hex.DecodeString(tc.WireHex)

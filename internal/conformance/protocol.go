@@ -1328,5 +1328,14 @@ func verifyBlindJSONFormatInvariants(vecName, rawJSON string) error {
 			return fmt.Errorf("DecodeBlind JSON used scientific notation inside [1e-6, 1e21) range: %s", rawJSON)
 		}
 	}
+	if vecName == "blind_float_decimal_threshold_1e_minus_5" {
+		lower := strings.ToLower(rawJSON)
+		if strings.Contains(lower, "1e-5") || strings.Contains(lower, "1e-05") || strings.Contains(lower, "1e+16") || strings.Contains(lower, "1e16") {
+			return fmt.Errorf("DecodeBlind JSON used scientific notation inside [1e-6, 1e21) range: %s", rawJSON)
+		}
+		if strings.Contains(rawJSON, "-0.0") {
+			return fmt.Errorf("DecodeBlind JSON emitted -0.0 instead of canonical -0: %s", rawJSON)
+		}
+	}
 	return nil
 }

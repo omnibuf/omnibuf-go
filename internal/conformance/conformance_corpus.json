@@ -4740,6 +4740,642 @@
         },
         "field_6": -7
       }
+    },
+    {
+      "name": "editions_2026_oneof_submsg_cleared_then_reopened",
+      "category": "P_ProtobufEditions",
+      "spec_section": "§2 (#sec-2), §6.4 (#sec-6-4), §11.1 (#sec-11-1), §11.4 (#sec-11-4)",
+      "description": "Edition 2026 oneof choice_child set, cleared by choice_int, then re-opened with only note set (must not merge stale id)",
+      "schema": "TestEditions2026",
+      "wire_hex": "7204132305550b7374616c6586031572040f550b6672657368",
+      "wire_byte_len": 25,
+      "present_fields": [
+        17,
+        14,
+        17
+      ],
+      "expected_blind": {
+        "field_14": 5,
+        "field_17": {
+          "field_1": 1,
+          "field_2": "fresh"
+        }
+      }
+    },
+    {
+      "name": "editions_2026_explicit_neg_zero_double",
+      "category": "P_ProtobufEditions",
+      "spec_section": "§6.3 (#sec-6-3), §11.1 (#sec-11-1), §11.4 (#sec-11-4)",
+      "description": "Edition 2026 explicit_double set to IEEE-754 negative zero (-0.0) verifying presence and sign-bit preservation",
+      "schema": "TestEditions2026",
+      "wire_hex": "b30000000000000080",
+      "wire_byte_len": 9,
+      "present_fields": [
+        5
+      ],
+      "expected_blind": {
+        "field_5": -0
+      }
+    },
+    {
+      "name": "simd_utf8_boundaries_straddling_16_32_64",
+      "category": "Q_EdgeCaseHardening",
+      "spec_section": "§3.1 (#sec-3-1), §6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)",
+      "description": "UTF-8 multi-byte sequences straddling 16/32/64-byte SIMD boundaries, \u003e=8 string array and map bulk-ASCII fallback, and 35-element 1B-to-9B uint32 array",
+      "schema": "TestAllTypes",
+      "wire_hex": "21ff410163018301a5d591616161616161616161616161616161c3a96262626262626262626262626262e282ac6363636363636363636363636363636363636363636363636363636363f09f9a807461696c21f701760226030a191f61736369692d656c656d2d303030301f61736369692d656c656d2d303030311f61736369692d656c656d2d303030321f61736369692d656c656d2d303030331f61736369692d656c656d2d303030341f61736369692d656c656d2d303030351f61736369692d656c656d2d303030361f61736369692d656c656d2d303030371f61736369692d656c656d2d303030384b78787878787878787878787878787878787878787878787878787878787878e282ac656e641f61736369692d656c656d2d3030313001b602c600004701030507090b0d0f11131517191b1d1f21232527292b2d2f31333537393b3dff02020400020000ffffffff00000000f6020a000c013a031e020a00150101196b65795f30315f617363696903196b65795f30325f617363696905196b65795f30335f617363696907196b65795f30345f617363696909196b65795f30355f61736369690b196b65795f30365f61736369690d196b65795f30375f61736369690f196b65795f30385f617363696911216b65795ff09f9a805f757466385f303913620300000000a6030000000000000000d20300000000160400000000000000002a05835a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+      "wire_byte_len": 588,
+      "present_fields": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        20
+      ],
+      "expected_blind": {
+        "field_1": 127,
+        "field_10": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          127,
+          128,
+          16384,
+          4294967295
+        ],
+        "field_11": [],
+        "field_12": {
+          "": 0,
+          "key_01_ascii": 1,
+          "key_02_ascii": 2,
+          "key_03_ascii": 3,
+          "key_04_ascii": 4,
+          "key_05_ascii": 5,
+          "key_06_ascii": 6,
+          "key_07_ascii": 7,
+          "key_08_ascii": 8,
+          "key_🚀_utf8_09": 9
+        },
+        "field_13": 0,
+        "field_14": 0,
+        "field_15": 0,
+        "field_16": 0,
+        "field_2": 0,
+        "field_20": "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+        "field_3": 0,
+        "field_4": 0,
+        "field_5": false,
+        "field_6": "aaaaaaaaaaaaaaaébbbbbbbbbbbbbb€ccccccccccccccccccccccccccccc🚀tail!",
+        "field_7": "",
+        "field_9": [
+          "ascii-elem-0000",
+          "ascii-elem-0001",
+          "ascii-elem-0002",
+          "ascii-elem-0003",
+          "ascii-elem-0004",
+          "ascii-elem-0005",
+          "ascii-elem-0006",
+          "ascii-elem-0007",
+          "ascii-elem-0008",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx€end",
+          "ascii-elem-0010",
+          ""
+        ]
+      }
+    },
+    {
+      "name": "valid_max_field_number_536870911_9byte_tag",
+      "category": "Q_EdgeCaseHardening",
+      "spec_section": "§3.1 (#sec-3-1), §5 (#sec-5), §5.1 (#sec-5-1)",
+      "description": "Valid TestAllTypes packet with unknown field #536870911 encoded as a 9-byte Prefix-Varint tag exceeding 32 bits",
+      "schema": "TestAllTypes",
+      "wire_hex": "210f00f0ffffff0100000055",
+      "wire_byte_len": 12,
+      "present_fields": [
+        1,
+        536870911
+      ],
+      "expected_blind": {
+        "field_1": 7,
+        "field_536870911": 42
+      }
+    },
+    {
+      "name": "valid_bool_array_65_elements_simd_boundary",
+      "category": "Q_EdgeCaseHardening",
+      "spec_section": "§6.2 (#sec-6-2), §6.5 (#sec-6-5)",
+      "description": "Valid 65-element WireArray(WireBoolFalse) crossing 16/32/64-byte SIMD validation boundaries with 1-byte tail",
+      "schema": "TestAllTypes",
+      "wire_hex": "2103f6188702830001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100",
+      "wire_byte_len": 72,
+      "present_fields": [
+        1,
+        99
+      ],
+      "expected_blind": {
+        "field_1": 1,
+        "field_99": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false
+        ]
+      }
+    },
+    {
+      "name": "field0_single_block_two_children_maps_merge",
+      "category": "Q_EdgeCaseHardening",
+      "spec_section": "§6.6 (#sec-6-6), §8.2 (#sec-8-2)",
+      "description": "Single Field #0 SchemaMeta with two separate Field #3 children maps targeting child #5 verifying recursive merge",
+      "schema": "ManualField0SingleBlockMerge",
+      "wire_hex": "193d7d1b000c030b115d0d000a030303617d1b000c030b115d0d000a03050362b90921034105",
+      "wire_byte_len": 38,
+      "present_fields": [
+        0,
+        5
+      ],
+      "expected_blind": {
+        "field_5": {
+          "a": 1,
+          "b": 2
+        }
+      }
+    },
+    {
+      "name": "field0_trailing_after_data_fields",
+      "category": "Q_EdgeCaseHardening",
+      "spec_section": "§2 (#sec-2), §8.2 (#sec-8-2)",
+      "description": "Data fields #1 and #2 appearing before a trailing Field #0 SchemaMeta verifying retroactive blind name resolution",
+      "schema": "ManualTrailingField0",
+      "wire_hex": "21155505686919255d21000a05030b616c706861050962657461",
+      "wire_byte_len": 26,
+      "present_fields": [
+        1,
+        2,
+        0
+      ],
+      "expected_blind": {
+        "alpha": 10,
+        "beta": "hi"
+      }
+    },
+    {
+      "name": "valid_exact_depth_32_submsg",
+      "category": "Q_EdgeCaseHardening",
+      "spec_section": "§6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "32 nested WireSubMsg layers sitting exactly on MaxNestingDepth=32 boundary (must be accepted)",
+      "schema": "TestAllTypes",
+      "wire_hex": "2103f218bff218b9f218b3f218adf218a7f218a1f2189bf21895f2188ff21889f21883f2187df21877f21871f2186bf21865f2185ff21859f21853f2184df21847f21841f2183bf21835f2182ff21829f21823f2181df21817f21811f2180bf218052113",
+      "wire_byte_len": 100,
+      "present_fields": [
+        1,
+        99
+      ],
+      "expected_blind": {
+        "field_1": 1,
+        "field_99": {
+          "field_99": {
+            "field_99": {
+              "field_99": {
+                "field_99": {
+                  "field_99": {
+                    "field_99": {
+                      "field_99": {
+                        "field_99": {
+                          "field_99": {
+                            "field_99": {
+                              "field_99": {
+                                "field_99": {
+                                  "field_99": {
+                                    "field_99": {
+                                      "field_99": {
+                                        "field_99": {
+                                          "field_99": {
+                                            "field_99": {
+                                              "field_99": {
+                                                "field_99": {
+                                                  "field_99": {
+                                                    "field_99": {
+                                                      "field_99": {
+                                                        "field_99": {
+                                                          "field_99": {
+                                                            "field_99": {
+                                                              "field_99": {
+                                                                "field_99": {
+                                                                  "field_99": {
+                                                                    "field_99": {
+                                                                      "field_99": {
+                                                                        "field_1": 9
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "overlong_field0_tag_2b_and_9b",
+      "category": "R_Round2Hardening",
+      "spec_section": "§3.3 (#sec-3-3), §8.2 (#sec-8-2)",
+      "description": "Overlong 2-byte and 9-byte Field #0 tags with empty second type_name preserving earlier schema names",
+      "schema": "ManualOverlongField0",
+      "wire_hex": "32002535114f7665726c6f6e675d0d000a03030361000c000000000000001535015d0d000a03050362210f55056f6b",
+      "wire_byte_len": 47,
+      "present_fields": [
+        0,
+        0,
+        1,
+        2
+      ],
+      "expected_blind": {
+        "a": 7,
+        "b": "ok"
+      }
+    },
+    {
+      "name": "blind_all_8_map_key_types_extremes",
+      "category": "R_Round2Hardening",
+      "spec_section": "§6.1 (#sec-6-1), §6.2 (#sec-6-2), §6.3 (#sec-6-3), §6.6 (#sec-6-6)",
+      "description": "All 8 valid WireMap key wire types with extreme signed and unsigned 32/64-bit boundaries",
+      "schema": "ManualAll8MapKeys",
+      "wire_hex": "3d1f000005010300ffffffffffffffff055d2f01000500ffffffffffffffff0700feffffffffffffff097d0f020005000b010d9d11040003ffffffff0fbd1b060005ffffffff110000008013dd19050003ffffffffffffffff15fd2b070005000000000000008017ffffffffffffffff193a02110a0005011b036b1d",
+      "wire_byte_len": 124,
+      "present_fields": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "expected_blind": {
+        "field_1": {
+          "0": 1,
+          "18446744073709551615": 2
+        },
+        "field_2": {
+          "-9223372036854775808": 3,
+          "9223372036854775807": 4
+        },
+        "field_3": {
+          "false": 5,
+          "true": 6
+        },
+        "field_4": {
+          "4294967295": 7
+        },
+        "field_5": {
+          "-1": 8,
+          "-2147483648": 9
+        },
+        "field_6": {
+          "18446744073709551615": 10
+        },
+        "field_7": {
+          "-1": 12,
+          "-9223372036854775808": 11
+        },
+        "field_8": {
+          "": 13,
+          "k": 14
+        }
+      }
+    },
+    {
+      "name": "blind_json_control_chars_and_field0_escaping",
+      "category": "R_Round2Hardening",
+      "spec_section": "§6.4 (#sec-6-4), §6.6 (#sec-6-6), §8.2 (#sec-8-2), §11.2 (#sec-11-2)",
+      "description": "RFC 8259 control characters, quotes, and backslashes in WireString values, WireMap keys, and Field #0 names",
+      "schema": "ManualJsonEscaping",
+      "wire_hex": "191d5d19000a03030f66225c0a09001f35157600080c0a0d091f225c5d2d0a0a030f66225c0a09001f157600080c0a0d091f225c",
+      "wire_byte_len": 52,
+      "present_fields": [
+        0,
+        1,
+        2
+      ],
+      "expected_blind": {
+        "f\"\\\n\t\u0000\u001f": "v\u0000\b\f\n\r\t\u001f\"\\",
+        "field_2": {
+          "f\"\\\n\t\u0000\u001f": "v\u0000\b\f\n\r\t\u001f\"\\"
+        }
+      }
+    },
+    {
+      "name": "blind_float_decimal_threshold_1e_minus_5",
+      "category": "R_Round2Hardening",
+      "spec_section": "§6.3 (#sec-6-3), §6.5 (#sec-6-5), §11.2 (#sec-11-2)",
+      "description": "Blind JSON decimal formatting for 1e-5 and 1e16 inside [1e-6, 1e21), canonical -0, and unsigned Fixed32/Fixed64 arrays",
+      "schema": "ManualFloatThreshold",
+      "wire_hex": "33f168e388b5f8e43e51acc52737730080e03779c34143930000000000000080bb0d0403ffffffffdb150503ffffffffffffffff",
+      "wire_byte_len": 52,
+      "present_fields": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expected_blind": {
+        "field_1": 0.00001,
+        "field_2": 0.00001,
+        "field_3": 10000000000000000,
+        "field_4": -0,
+        "field_5": [
+          4294967295
+        ],
+        "field_6": [
+          18446744073709551615
+        ]
+      }
+    },
+    {
+      "name": "blind_empty_extended_containers",
+      "category": "R_Round2Hardening",
+      "spec_section": "§6.5 (#sec-6-5), §6.6 (#sec-6-6), §6.7 (#sec-6-7)",
+      "description": "Empty (count=0) WireArray(WireExtended) and WireMap(WireString, WireExtended) decoding cleanly as [] and {}",
+      "schema": "ManualEmptyExtendedContainers",
+      "wire_hex": "3b050f015d070a0f01",
+      "wire_byte_len": 9,
+      "present_fields": [
+        1,
+        2
+      ],
+      "expected_blind": {
+        "field_1": [],
+        "field_2": {}
+      }
+    },
+    {
+      "name": "wire_map_submsg_dup_key_replaces_not_merges",
+      "category": "R_Round2Hardening",
+      "spec_section": "§6.4 (#sec-6-4), §6.6 (#sec-6-6)",
+      "description": "Duplicate key inside WireMap(WireString, WireSubMsg) verifying full value replacement rather than submessage merge",
+      "schema": "ManualMapSubMsgDupKey",
+      "wire_hex": "3d330a0c05036b132103550b7374616c65036b0f550b6672657368",
+      "wire_byte_len": 27,
+      "present_fields": [
+        1
+      ],
+      "expected_blind": {
+        "field_1": {
+          "k": {
+            "field_2": "fresh"
+          }
+        }
+      }
+    },
+    {
+      "name": "empty_containers_concat_after_nonempty",
+      "category": "R_Round2Hardening",
+      "spec_section": "§2 (#sec-2), §6.5 (#sec-6-5), §6.6 (#sec-6-6)",
+      "description": "Empty (count=0) WireArray and WireMap concatenated after non-empty occurrences verifying earlier entries are preserved",
+      "schema": "TestAllTypes",
+      "wire_hex": "210b410163018301a5d501f70176021a000a0503610362b602120000050305f60232000c03220021035503786583013a031a000a0003036103620300000000a6030000000000000000d20300000000160400000000000000002a05017602050a01b602050001f602050c013a03070a0001",
+      "wire_byte_len": 113,
+      "present_fields": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        20,
+        9,
+        10,
+        11,
+        12
+      ],
+      "expected_blind": {
+        "field_1": 5,
+        "field_10": [
+          1,
+          2
+        ],
+        "field_11": [
+          {
+            "field_1": 1,
+            "field_2": "x",
+            "field_3": false,
+            "field_4": 0
+          }
+        ],
+        "field_12": {
+          "a": 1
+        },
+        "field_13": 0,
+        "field_14": 0,
+        "field_15": 0,
+        "field_16": 0,
+        "field_2": 0,
+        "field_20": "",
+        "field_3": 0,
+        "field_4": 0,
+        "field_5": false,
+        "field_6": "",
+        "field_7": "",
+        "field_9": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "name": "nested_submsg_concat_field0_then_data",
+      "category": "R_Round2Hardening",
+      "spec_section": "§2 (#sec-2), §6.4 (#sec-6-4), §8.2 (#sec-8-2)",
+      "description": "Concatenated nested WireSubMsg where segment 1 carries Field #0 and segment 2 carries data resolved by segment 1 schema",
+      "schema": "ManualNestedConcatF0",
+      "wire_hex": "32021d19195d15000a03030b616c7068613202052155",
+      "wire_byte_len": 22,
+      "present_fields": [
+        8,
+        8
+      ],
+      "expected_blind": {
+        "field_8": {
+          "alpha": 42
+        }
+      }
+    },
+    {
+      "name": "concat_submsg_and_dup_map_keys_all_tiers",
+      "category": "R_Round2Hardening",
+      "spec_section": "§2 (#sec-2), §6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)",
+      "description": "Concatenated F8SubMsg, duplicate F12MapStrUint keys, and interspersed empty elements in string and submessage arrays",
+      "schema": "TestAllTypes",
+      "wire_hex": "32020d21155505733176020d0a0701037801f602190c07010f210f55076d6964013a03270a00070764757003096b6565700507647570c732020b5505733267",
+      "wire_byte_len": 63,
+      "present_fields": [
+        8,
+        9,
+        11,
+        12,
+        8
+      ],
+      "expected_blind": {
+        "field_11": [
+          {},
+          {
+            "field_1": 7,
+            "field_2": "mid"
+          },
+          {}
+        ],
+        "field_12": {
+          "dup": 99,
+          "keep": 2
+        },
+        "field_8": {
+          "field_1": 10,
+          "field_2": "s2",
+          "field_3": true
+        },
+        "field_9": [
+          "",
+          "x",
+          ""
+        ]
+      }
     }
   ],
   "invalid_cases": [
@@ -5503,6 +6139,168 @@
       "description": "Edition 2026 delimited_child field #10 WireSubMsg claiming 10 bytes with only 2 payload bytes",
       "schema": "TestEditions2026",
       "wire_hex": "b202151102"
+    },
+    {
+      "name": "editions_2026_invalid_tag_64bit_wraparound",
+      "category": "TruncatedTag",
+      "spec_section": "§3.1 (#sec-3-1), §5 (#sec-5), §10 (#sec-10), §11.4 (#sec-11-4)",
+      "description": "Edition 2026 9-byte tag (1\u003c\u003c36)|(1\u003c\u003c4)|WireSint that wraps to field #1 if narrowed to uint32 before bounds check",
+      "schema": "TestEditions2026",
+      "wire_hex": "00110000001000000005"
+    },
+    {
+      "name": "invalid_tag_64bit_upper_bits_wraparound",
+      "category": "TruncatedTag",
+      "spec_section": "§3.1 (#sec-3-1), §5 (#sec-5), §10 (#sec-10)",
+      "description": "9-byte Prefix-Varint tag (1\u003c\u003c36)|(1\u003c\u003c4)|WireUint wrapping to field #1 if cast to uint32 before \u003e536870911 check",
+      "wire_hex": "00100000001000000003"
+    },
+    {
+      "name": "invalid_string_len_64bit_wraparound",
+      "category": "LengthOutOfBounds",
+      "spec_section": "§3.1 (#sec-3-1), §6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "Field #6 WireString with 9-byte byteLen=(1\u003c\u003c32)+2 wrapping to 2 if narrowed to uint32 before bounds check",
+      "wire_hex": "d50002000000010000006162"
+    },
+    {
+      "name": "invalid_array_count_64bit_wraparound",
+      "category": "CorruptWireArray",
+      "spec_section": "§3.1 (#sec-3-1), §6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "Field #10 WireArray(WireUint) with 9-byte count=(1\u003c\u003c32)+1 wrapping to 1 if narrowed to uint32 before bounds check",
+      "wire_hex": "b602170000010000000100000003"
+    },
+    {
+      "name": "invalid_utf8_simd_offset_15_surrogate",
+      "category": "InvalidUTF8",
+      "spec_section": "§6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "Field #6 WireString with UTF-16 surrogate [0xED,0xA0,0x80] straddling the 16-byte SIMD lane boundary at offset 15",
+      "wire_hex": "d545616161616161616161616161616161eda08062626262626262626262626262626262"
+    },
+    {
+      "name": "invalid_utf8_simd_offset_31_above_max",
+      "category": "InvalidUTF8",
+      "spec_section": "§6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "Field #6 WireString with \u003eU+10FFFF [0xF4,0x90,0x80,0x80] straddling the 32-byte SIMD lane boundary at offset 31",
+      "wire_hex": "d58761616161616161616161616161616161616161616161616161616161616161f49080806262626262626262626262626262626262626262626262626262626262626262"
+    },
+    {
+      "name": "invalid_utf8_simd_offset_64_tail_truncated",
+      "category": "InvalidUTF8",
+      "spec_section": "§6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "Field #6 WireString with 64 ASCII bytes followed by truncated 3-byte UTF-8 sequence [0xE2,0x82] in the SIMD tail",
+      "wire_hex": "d58561616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161e282"
+    },
+    {
+      "name": "invalid_utf8_simd_string_array_past_64b",
+      "category": "InvalidUTF8",
+      "spec_section": "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "Field #9 WireArray(WireString) with 10 elements (\u003e64B) where element 9 contains overlong UTF-8 [0xC0,0x80]",
+      "wire_hex": "760282020a152176616c69642d61736369692d656c656d2176616c69642d61736369692d656c656d2176616c69642d61736369692d656c656d2176616c69642d61736369692d656c656d2176616c69642d61736369692d656c656d2176616c69642d61736369692d656c656d2176616c69642d61736369692d656c656d2176616c69642d61736369692d656c656d2176616c69642d61736369692d656c656d096f6bc080"
+    },
+    {
+      "name": "invalid_utf8_simd_map_key_past_64b",
+      "category": "InvalidUTF8",
+      "spec_section": "§6.4 (#sec-6-4), §6.6 (#sec-6-6), §10 (#sec-10)",
+      "description": "Field #12 WireMap(WireString,WireUint) with 10 entries (\u003e64B) where entry 9 key contains surrogate [0xED,0xA0,0x80]",
+      "wire_hex": "3a032a020a00151961736369695f6b65795f3030011961736369695f6b65795f3031031961736369695f6b65795f3032051961736369695f6b65795f3033071961736369695f6b65795f3034091961736369695f6b65795f30350b1961736369695f6b65795f30360d1961736369695f6b65795f30370f1961736369695f6b65795f3038110f6261645feda08013"
+    },
+    {
+      "name": "invalid_utf8_overwritten_duplicate_string",
+      "category": "InvalidUTF8",
+      "spec_section": "§2 (#sec-2), §6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "Duplicate Field #6 WireString where first occurrence has invalid UTF-8 [0xFF,0xFE] and second is valid 'ok'",
+      "wire_hex": "d505fffed5056f6b"
+    },
+    {
+      "name": "invalid_bool_array_simd_offset_64_byte_0x02",
+      "category": "CorruptWireArray",
+      "spec_section": "§6.2 (#sec-6-2), §6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "65-element WireArray(WireBoolFalse) with 64 valid bytes followed by invalid bool byte 0x02 in the SIMD tail",
+      "wire_hex": "f6188702830001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000102"
+    },
+    {
+      "name": "invalid_uint32_array_simd_offset_32_reserved_0x08",
+      "category": "CorruptWireArray",
+      "spec_section": "§3.1 (#sec-3-1), §6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "33-element WireArray(WireUint) with 32 valid 1-byte varints followed by reserved Prefix-Varint byte 0x08 at element 32",
+      "wire_hex": "b60247004301030507090b0d0f11131517191b1d1f21232527292b2d2f31333537393b3d3f08"
+    },
+    {
+      "name": "invalid_uint32_array_simd_trailing_byte",
+      "category": "CorruptWireArray",
+      "spec_section": "§6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "32-element WireArray(WireUint) with 32 valid 1-byte varints plus 1 trailing byte inside byteLen",
+      "wire_hex": "b60247004101030507090b0d0f11131517191b1d1f21232527292b2d2f31333537393b3d3f01"
+    },
+    {
+      "name": "invalid_map_bool_value_byte_0x02",
+      "category": "CorruptWireMap",
+      "spec_section": "§6.2 (#sec-6-2), §6.6 (#sec-6-6), §10 (#sec-10)",
+      "description": "WireMap(WireUint,WireBoolFalse) containing an invalid bool value byte 0x02",
+      "wire_hex": "fa180b0002030302"
+    },
+    {
+      "name": "invalid_mixed_container_depth_33",
+      "category": "MaliciousDepthBomb",
+      "spec_section": "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §10 (#sec-10)",
+      "description": "Mixed SubMsg/Array/Map nesting reaching combined depth 33 (\u003e MaxNestingDepth=32) while each kind alone is \u003c=11",
+      "wire_hex": "f218f7f618f10e03eb000c0303e1f618db0e03d5000c0303cbf618c50e03bf000c0303b5f618af0e03a9000c03039ff618990e0393000c030389f618830e037d000c030373f6186d0e0367000c03035df618570e0351000c030347f618410e033b000c030331f6182b0e0325000c03031bf618150e030f000c030305210f"
+    },
+    {
+      "name": "invalid_field0_wrong_wire_type_on_type_name",
+      "category": "CorruptField0",
+      "spec_section": "§8.1 (#sec-8-1), §8.2 (#sec-8-2), §10 (#sec-10)",
+      "description": "Field #0 SchemaMeta with field #1 (type_name) encoded as WireUint instead of WireString",
+      "wire_hex": "190521032103"
+    },
+    {
+      "name": "invalid_field0_nested_field0",
+      "category": "CorruptField0",
+      "spec_section": "§8.2 (#sec-8-2), §10 (#sec-10)",
+      "description": "Field #0 SchemaMeta containing a forbidden nested Field #0 inside its body",
+      "wire_hex": "190519012103"
+    },
+    {
+      "name": "invalid_submsg_segment_boundary_smuggling",
+      "category": "CorruptSubMsg",
+      "spec_section": "§2 (#sec-2), §6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "Two F8SubMsg segments [0x21] and [0x55] that fuse into valid field #1=42 if not validated independently per segment",
+      "wire_hex": "3202032132020355"
+    },
+    {
+      "name": "invalid_wire_array_extended_zero_len_element",
+      "category": "CorruptWireExtended",
+      "spec_section": "§6.5 (#sec-6-5), §6.7 (#sec-6-7), §10 (#sec-10)",
+      "description": "WireArray(WireExtended) with count=1 and element ByteLen=0 (missing mandatory 1-byte ExtType)",
+      "wire_hex": "f618070f0301"
+    },
+    {
+      "name": "invalid_wire_map_extended_zero_len_value",
+      "category": "CorruptWireExtended",
+      "spec_section": "§6.6 (#sec-6-6), §6.7 (#sec-6-7), §10 (#sec-10)",
+      "description": "WireMap(WireUint, WireExtended) with count=1 and value ByteLen=0 (missing mandatory 1-byte ExtType)",
+      "wire_hex": "fa180b000f030301"
+    },
+    {
+      "name": "invalid_submsg_array_elem2_bad_utf8",
+      "category": "InvalidUTF8",
+      "spec_section": "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "F11SubMsgArr with 2 valid elements followed by element 2 containing surrogate UTF-8 [0xED,0xA0,0x80]",
+      "wire_hex": "f6022d0c070b21035503610b21055503620f21075507eda080"
+    },
+    {
+      "name": "invalid_map_submsg_val_truncated",
+      "category": "CorruptSubMsg",
+      "spec_section": "§6.4 (#sec-6-4), §6.6 (#sec-6-6), §10 (#sec-10)",
+      "description": "WireMap(WireString, WireSubMsg) where entry 0 is valid and entry 1 value submessage has a truncated varint",
+      "wire_hex": "fa181b0a0c0503610521030362052102"
+    },
+    {
+      "name": "invalid_overlong_field0_wrong_wire_type",
+      "category": "CorruptField0",
+      "spec_section": "§3.3 (#sec-3-3), §8.2 (#sec-8-2), §10 (#sec-10)",
+      "description": "Overlong 2-byte Field #0 tag (0x02,0x00) with wrong wire type WireUint before valid Field #1",
+      "wire_hex": "0200012155"
     }
   ]
 }

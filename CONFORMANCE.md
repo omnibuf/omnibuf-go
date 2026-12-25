@@ -13,7 +13,7 @@ go install github.com/omnibuf/omnibuf-go/cmd/conformance-runner@latest
 Pass the target adapter command and any adapter arguments:
 
 ```bash
-# Run all 4 tiers (1109 test cases across 81 valid vectors and 107 invalid wire cases)
+# Run all 4 tiers (1295 test cases across 98 valid vectors and 130 invalid wire cases)
 conformance-runner ./bin/conformance-go
 
 # Run against an interpreted adapter (such as Node.js or Python)
