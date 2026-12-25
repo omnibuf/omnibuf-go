@@ -157,13 +157,14 @@ func LookupMapStringUint(packet []byte, fieldNum uint16, targetKey string) (uint
 		if !ok || keyWT != WireString || valWT != WireUint {
 			return 0, false
 		}
+		asciiFast := count >= 4 && len(body)-p >= 32 && isASCIIBulk(body[p:])
 		for range count {
 			kLen, kn := DecodeVarint(body[p:])
 			if kn == 0 || kLen > uint64(len(body)-(p+kn)) {
 				return 0, false
 			}
 			p += kn
-			if !ValidUTF8(body[p : p+int(kLen)]) {
+			if !asciiFast && !ValidUTF8(body[p:p+int(kLen)]) {
 				return 0, false
 			}
 			var k string

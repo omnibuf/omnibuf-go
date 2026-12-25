@@ -696,12 +696,21 @@ func validateValueWithDepth(b []byte, pos int, wt uint8, depth int) (int, bool) 
 			if !ok {
 				return 0, false
 			}
+			effKeyWT, effValWT := keyWT, valWT
+			if (keyWT == WireString || valWT == WireString) && count >= 4 && len(body)-p >= 32 && isASCIIBulk(body[p:]) {
+				if keyWT == WireString {
+					effKeyWT = WireBytes
+				}
+				if valWT == WireString {
+					effValWT = WireBytes
+				}
+			}
 			for range count {
-				p, ok = validateEntryWithDepth(body, p, keyWT, depth+1)
+				p, ok = validateEntryWithDepth(body, p, effKeyWT, depth+1)
 				if !ok {
 					return 0, false
 				}
-				p, ok = validateEntryWithDepth(body, p, valWT, depth+1)
+				p, ok = validateEntryWithDepth(body, p, effValWT, depth+1)
 				if !ok {
 					return 0, false
 				}
