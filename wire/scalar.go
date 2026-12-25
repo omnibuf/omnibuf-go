@@ -148,7 +148,7 @@ func CopyBytesAt(dst []byte, pos int, src []byte) int {
 func ValidUTF8(b []byte) bool {
 	// Short ASCII identifiers are common on the wire. Overlapping word loads
 	// cover every byte without reading outside the string. Non-ASCII input
-	// still goes through the standard UTF-8 validator.
+	// delegates to SIMD validation on Go 1.28+ (arm64/amd64) or utf8.Valid.
 	n := len(b)
 	switch {
 	case n > 64:
@@ -161,6 +161,9 @@ func ValidUTF8(b []byte) bool {
 		bits |= binary.LittleEndian.Uint64(b[n-8:])
 		if bits&0x8080808080808080 == 0 {
 			return true
+		}
+		if n >= 16 {
+			return validUTF8NonASCII(b)
 		}
 	case n >= 4:
 		if (binary.LittleEndian.Uint32(b)|binary.LittleEndian.Uint32(b[n-4:]))&0x80808080 == 0 {
@@ -178,7 +181,7 @@ func ValidUTF8(b []byte) bool {
 	return utf8.Valid(b)
 }
 
-func validUTF8Long(b []byte) bool {
+func validUTF8LongSWAR(b []byte) bool {
 	i := 0
 	for len(b)-i >= 64 {
 		s := b[i : i+64 : i+64]
