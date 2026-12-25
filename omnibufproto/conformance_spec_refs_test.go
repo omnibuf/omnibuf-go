@@ -35,6 +35,8 @@ var validSpecAnchors = map[string]bool{
 	"#sec-6-6":  true,
 	"#sec-6-7":  true,
 	"#sec-7":    true,
+	"#sec-7-1":  true,
+	"#sec-7-2":  true,
 	"#sec-8":    true,
 	"#sec-8-1":  true,
 	"#sec-8-2":  true,
@@ -115,12 +117,12 @@ var validVectorSpecRefs = map[string]specRef{
 	"concat_two_messages_full_merge":             {section: "§2 (#sec-2)"},
 	"concat_two_self_describing_field0_messages": {section: "§2 (#sec-2), §8.2 (#sec-8-2)"},
 
-	// Category L: Selective field splicing (mutation semantics live in CONFORMANCE.md, not wire spec §§1-10)
-	"peer_update_splice_grow_middle_fields":            {section: "§11.2 (#sec-11-2), §11.3 (#sec-11-3)", approx: true},
-	"peer_update_splice_shrink_middle_fields":          {section: "§11.2 (#sec-11-2), §11.3 (#sec-11-3)", approx: true},
-	"test_all_types_splice_grow_every_type":            {section: "§11.2 (#sec-11-2), §11.3 (#sec-11-3)", approx: true},
-	"test_all_types_splice_shrink_every_type":          {section: "§11.2 (#sec-11-2), §11.3 (#sec-11-3)", approx: true},
-	"test_all_types_splice_concat_dedup_and_new_field": {section: "§2 (#sec-2), §11.2 (#sec-11-2)", approx: true},
+	// Category L: Selective field splicing
+	"peer_update_splice_grow_middle_fields":            {section: "§7.2 (#sec-7-2), §11.2 (#sec-11-2), §11.3 (#sec-11-3)"},
+	"peer_update_splice_shrink_middle_fields":          {section: "§7.2 (#sec-7-2), §11.2 (#sec-11-2), §11.3 (#sec-11-3)"},
+	"test_all_types_splice_grow_every_type":            {section: "§7.2 (#sec-7-2), §11.2 (#sec-11-2), §11.3 (#sec-11-3)"},
+	"test_all_types_splice_shrink_every_type":          {section: "§7.2 (#sec-7-2), §11.2 (#sec-11-2), §11.3 (#sec-11-3)"},
+	"test_all_types_splice_concat_dedup_and_new_field": {section: "§2 (#sec-2), §7.2 (#sec-7-2), §11.2 (#sec-11-2)"},
 
 	// Category M: Edge cases
 	"edge_utf8_codepoint_boundaries":          {section: "§6.4 (#sec-6-4), §10 (#sec-10)"},
