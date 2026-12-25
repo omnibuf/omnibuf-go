@@ -2,7 +2,6 @@ package omnibufproto
 
 import (
 	"fmt"
-	"math"
 	"strings"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -54,32 +53,6 @@ func isCustomDescriptorOptionExtension(ext protoreflect.ExtensionDescriptor) boo
 		return false
 	}
 	return !strings.Contains(name[len(prefix):], ".")
-}
-
-func isZeroDefaultValue(fd protoreflect.FieldDescriptor) bool {
-	v := fd.Default()
-	switch fd.Kind() {
-	case protoreflect.BoolKind:
-		return !v.Bool()
-	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
-		protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
-		return v.Int() == 0
-	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind,
-		protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
-		return v.Uint() == 0
-	case protoreflect.FloatKind:
-		return math.Float32bits(float32(v.Float())) == 0
-	case protoreflect.DoubleKind:
-		return math.Float64bits(v.Float()) == 0
-	case protoreflect.StringKind:
-		return v.String() == ""
-	case protoreflect.BytesKind:
-		return len(v.Bytes()) == 0
-	case protoreflect.EnumKind:
-		return v.Enum() == 0
-	default:
-		return false
-	}
 }
 
 func fieldEnforcesUTF8(fd protoreflect.FieldDescriptor) bool {
@@ -160,21 +133,10 @@ func validateEditionDescriptorVisited(md protoreflect.MessageDescriptor, visited
 				return fmt.Errorf("omnibuf: extensions are not supported (%s)", ext.FullName())
 			}
 		}
-		for i := 0; i < md.Enums().Len(); i++ {
-			if en := md.Enums().Get(i); en.IsClosed() {
-				return fmt.Errorf("omnibuf: CLOSED enums are not supported (%s)", en.FullName())
-			}
-		}
 		for i := 0; i < md.Fields().Len(); i++ {
 			fd := md.Fields().Get(i)
 			if fd.Cardinality() == protoreflect.Required {
 				return fmt.Errorf("omnibuf: LEGACY_REQUIRED field presence is not supported (%s)", fd.FullName())
-			}
-			if fd.Enum() != nil && fd.Enum().IsClosed() {
-				return fmt.Errorf("omnibuf: CLOSED enums are not supported (%s)", fd.FullName())
-			}
-			if fd.HasDefault() && !isZeroDefaultValue(fd) {
-				return fmt.Errorf("omnibuf: custom non-zero default value is not supported (%s)", fd.FullName())
 			}
 			if fd.IsMap() {
 				if key := fd.MapKey(); key != nil && key.Kind() == protoreflect.StringKind && mapFieldDisablesUTF8(fd, key) {
@@ -183,12 +145,6 @@ func validateEditionDescriptorVisited(md protoreflect.MessageDescriptor, visited
 				if val := fd.MapValue(); val != nil {
 					if val.Kind() == protoreflect.StringKind && mapFieldDisablesUTF8(fd, val) {
 						return fmt.Errorf("omnibuf: utf8_validation = NONE is not supported (%s)", fd.FullName())
-					}
-					if val.Enum() != nil && val.Enum().IsClosed() {
-						return fmt.Errorf("omnibuf: CLOSED enums are not supported (%s)", fd.FullName())
-					}
-					if val.HasDefault() && !isZeroDefaultValue(val) {
-						return fmt.Errorf("omnibuf: custom non-zero default value is not supported (%s)", fd.FullName())
 					}
 					if val.Message() != nil {
 						if err := validateEditionDescriptorVisited(val.Message(), visited, checkedFiles); err != nil {

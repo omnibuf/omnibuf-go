@@ -804,47 +804,6 @@ func TestEditions_PluginRejections(t *testing.T) {
 		wantContain string
 	}{
 		{
-			name: "closed_enum_top_level",
-			protoSrc: `edition = "2023";
-package rej.closed_top;
-option go_package = "example.com/rej;rej";
-enum ClosedTop {
-  option features.enum_type = CLOSED;
-  CLOSED_TOP_UNSPECIFIED = 0;
-}
-message M { int32 x = 1; }
-`,
-			wantContain: "CLOSED enums",
-		},
-		{
-			name: "closed_enum_nested",
-			protoSrc: `edition = "2024";
-package rej.closed_nested;
-option go_package = "example.com/rej;rej";
-message M {
-  enum ClosedInner {
-    option features.enum_type = CLOSED;
-    CLOSED_INNER_UNSPECIFIED = 0;
-  }
-  int32 x = 1;
-}
-`,
-			wantContain: "CLOSED enums",
-		},
-		{
-			name: "closed_enum_field_ref",
-			protoSrc: `edition = "2026";
-package rej.closed_ref;
-option go_package = "example.com/rej;rej";
-option features.enum_type = CLOSED;
-export enum C {
-  C_UNSPECIFIED = 0;
-}
-export message M { C c = 1; }
-`,
-			wantContain: "CLOSED enums",
-		},
-		{
 			name: "legacy_required",
 			protoSrc: `edition = "2023";
 package rej.req;
@@ -899,54 +858,6 @@ export message M {
 }
 `,
 			wantContain: "utf8_validation = NONE",
-		},
-		{
-			name: "nonzero_default_int",
-			protoSrc: `edition = "2023";
-package rej.def_int;
-option go_package = "example.com/rej;rej";
-message M {
-  int32 x = 1 [default = 7];
-}
-`,
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_bool",
-			protoSrc: `edition = "2024";
-package rej.def_bool;
-option go_package = "example.com/rej;rej";
-message M {
-  bool b = 1 [default = true];
-}
-`,
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_string",
-			protoSrc: `edition = "2026";
-package rej.def_str;
-option go_package = "example.com/rej;rej";
-export message M {
-  string s = 1 [default = "hi"];
-}
-`,
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_enum",
-			protoSrc: `edition = "2023";
-package rej.def_enum;
-option go_package = "example.com/rej;rej";
-enum E {
-  E_UNSPECIFIED = 0;
-  E_ONE = 1;
-}
-message M {
-  E e = 1 [default = E_ONE];
-}
-`,
-			wantContain: "non-zero default",
 		},
 		{
 			name: "message_extension_range",
@@ -1062,5 +973,47 @@ func TestEditions_UnsupportedEditionRejected(t *testing.T) {
 	}
 	if err := validateEditionFile(futureFile); err == nil || !strings.Contains(err.Error(), "unsupported protobuf edition") {
 		t.Fatalf("expected unsupported protobuf edition error for 1003, got %v", err)
+	}
+}
+
+func TestEditions_PluginAcceptsClosedEnumsAndNonZeroDefaults(t *testing.T) {
+	protocPath, protocGenGo, protocGenOmnibuf := buildEditionTestPlugins(t)
+
+	protoSrc := `edition = "2024";
+package ok.closed_defaults;
+option go_package = "example.com/ok;ok";
+
+enum ClosedStatus {
+  option features.enum_type = CLOSED;
+  CLOSED_STATUS_ACTIVE = 1;
+  CLOSED_STATUS_PAUSED = 2;
+}
+
+enum ClosedMapTag {
+  option features.enum_type = CLOSED;
+  CLOSED_MAP_TAG_UNSPECIFIED = 0;
+  CLOSED_MAP_TAG_VIP = 1;
+}
+
+message Settings {
+  int32 limit = 1 [default = 100];
+  bool enabled = 2 [default = true];
+  double neg_zero = 3 [default = -0.0];
+  string host = 4 [default = "localhost"];
+  bytes raw = 5 [default = "\x00\xff"];
+  ClosedStatus status = 6;
+  ClosedStatus alt = 7 [default = CLOSED_STATUS_PAUSED];
+  repeated ClosedStatus history = 8;
+  map<string, ClosedMapTag> tagged = 9;
+}
+`
+	workDir := t.TempDir()
+	p := filepath.Join(workDir, "settings.proto")
+	if err := os.WriteFile(p, []byte(protoSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runProtocEdition(t, protocPath, protocGenGo, protocGenOmnibuf, workDir, workDir, p)
+	if err != nil {
+		t.Fatalf("expected protoc-gen-omnibuf-go to accept closed enums and non-zero defaults, got error: %v\n%s", err, out)
 	}
 }

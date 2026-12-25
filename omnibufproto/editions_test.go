@@ -2,6 +2,7 @@ package omnibufproto
 
 import (
 	"bytes"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -820,49 +821,6 @@ func TestEditions_RuntimeRejections(t *testing.T) {
 		wantContain string
 	}{
 		{
-			name: "closed_enum_field",
-			protoSrc: `edition = "2023";
-package rej.c1;
-enum ClosedE {
-  option features.enum_type = CLOSED;
-  CLOSED_E_UNSPECIFIED = 0;
-}
-message M { ClosedE e = 1; }
-`,
-			msgName:     "rej.c1.M",
-			wantContain: "CLOSED enums",
-		},
-		{
-			name: "closed_enum_nested_unused",
-			protoSrc: `edition = "2024";
-package rej.c2;
-message M {
-  enum ClosedInner {
-    option features.enum_type = CLOSED;
-    CLOSED_INNER_UNSPECIFIED = 0;
-  }
-  int32 x = 1;
-}
-`,
-			msgName:     "rej.c2.M",
-			wantContain: "CLOSED enums",
-		},
-		{
-			name: "closed_enum_map_value",
-			protoSrc: `edition = "2026";
-package rej.c3;
-option features.enum_type = CLOSED;
-export enum ClosedVal {
-  CLOSED_VAL_UNSPECIFIED = 0;
-}
-export message M {
-  map<string, ClosedVal> m = 1;
-}
-`,
-			msgName:     "rej.c3.M",
-			wantContain: "CLOSED enums",
-		},
-		{
 			name: "legacy_required",
 			protoSrc: `edition = "2023";
 package rej.req;
@@ -917,73 +875,6 @@ export message M {
 `,
 			msgName:     "rej.u4.M",
 			wantContain: "utf8_validation = NONE",
-		},
-		{
-			name: "nonzero_default_int",
-			protoSrc: `edition = "2023";
-package rej.d1;
-message M { int32 x = 1 [default = 5]; }
-`,
-			msgName:     "rej.d1.M",
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_bool",
-			protoSrc: `edition = "2024";
-package rej.d2;
-message M { bool b = 1 [default = true]; }
-`,
-			msgName:     "rej.d2.M",
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_string",
-			protoSrc: `edition = "2026";
-package rej.d3;
-export message M { string s = 1 [default = "abc"]; }
-`,
-			msgName:     "rej.d3.M",
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_bytes",
-			protoSrc: `edition = "2023";
-package rej.d4;
-message M { bytes b = 1 [default = "xyz"]; }
-`,
-			msgName:     "rej.d4.M",
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_float",
-			protoSrc: `edition = "2024";
-package rej.d5;
-message M { float f = 1 [default = 1.25]; }
-`,
-			msgName:     "rej.d5.M",
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_neg_zero",
-			protoSrc: `edition = "2024";
-package rej.d6;
-message M { double d = 1 [default = -0.0]; }
-`,
-			msgName:     "rej.d6.M",
-			wantContain: "non-zero default",
-		},
-		{
-			name: "nonzero_default_enum",
-			protoSrc: `edition = "2026";
-package rej.d7;
-export enum E {
-  E_UNSPECIFIED = 0;
-  E_TWO = 2;
-}
-export message M { E e = 1 [default = E_TWO]; }
-`,
-			msgName:     "rej.d7.M",
-			wantContain: "non-zero default",
 		},
 		{
 			name: "message_extension_range",
@@ -1159,5 +1050,151 @@ func TestProto2LegacyGroupBehaviorUnchanged(t *testing.T) {
 
 	if _, err := Marshal(m); err == nil || !strings.Contains(err.Error(), "unsupported kind group") {
 		t.Fatalf("expected legacy proto2 GroupKind error, got %v", err)
+	}
+}
+
+func TestEditions_ClosedEnumsAndNonZeroDefaults(t *testing.T) {
+	src := `edition = "2024";
+package test.ed_closed_defaults;
+
+enum ClosedColor {
+  option features.enum_type = CLOSED;
+  CLOSED_COLOR_RED = 1;
+  CLOSED_COLOR_BLUE = 2;
+}
+
+enum ClosedMapEnum {
+  option features.enum_type = CLOSED;
+  CLOSED_MAP_ENUM_UNSPECIFIED = 0;
+  CLOSED_MAP_ENUM_PRIMARY = 1;
+}
+
+enum OpenMode {
+  OPEN_MODE_UNSPECIFIED = 0;
+  OPEN_MODE_FAST = 7;
+}
+
+message Config {
+  int32 timeout_ms = 1 [default = 5000];
+  int64 offset = 2 [default = -42];
+  uint32 retries = 3 [default = 3];
+  bool enabled = 4 [default = true];
+  float neg_zero_f32 = 5 [default = -0.0];
+  double neg_zero_f64 = 6 [default = -0.0];
+  double pos_inf = 7 [default = inf];
+  double neg_inf = 8 [default = -inf];
+  double nan_val = 9 [default = nan];
+  string host = 10 [default = "localhost\n\"世界\""];
+  bytes magic = 11 [default = "\x00\xff\xfe"];
+  ClosedColor color = 12;
+  ClosedColor explicit_color = 13 [default = CLOSED_COLOR_BLUE];
+  OpenMode mode = 14 [default = OPEN_MODE_FAST];
+  repeated ClosedColor palette = 15;
+  map<string, ClosedMapEnum> labels = 16;
+}
+`
+	files := compileProtoToFiles(t, map[string]string{"cfg.proto": src})
+	md := mustFindMessage(t, files, "test.ed_closed_defaults.Config")
+
+	// 1. Empty message encodes to 0 bytes; absent fields resolve to declared defaults.
+	empty := dynamicpb.NewMessage(md)
+	emptyWire, err := Marshal(empty)
+	if err != nil {
+		t.Fatalf("Marshal empty: %v", err)
+	}
+	if len(emptyWire) != 0 {
+		t.Fatalf("empty message encoded to %d bytes, want 0", len(emptyWire))
+	}
+
+	// 2. Replace mode clears dirty destination back to declared defaults (including -0.0 and closed enum first value).
+	dirty := dynamicpb.NewMessage(md)
+	dirty.Set(md.Fields().ByName("timeout_ms"), protoreflect.ValueOfInt32(0))
+	dirty.Set(md.Fields().ByName("neg_zero_f32"), protoreflect.ValueOfFloat32(0.0))
+	dirty.Set(md.Fields().ByName("neg_zero_f64"), protoreflect.ValueOfFloat64(0.0))
+	dirty.Set(md.Fields().ByName("color"), protoreflect.ValueOfEnum(99))
+	dirty.Set(md.Fields().ByName("host"), protoreflect.ValueOfString("override"))
+	if err := Unmarshal(emptyWire, dirty); err != nil {
+		t.Fatalf("Unmarshal empty into dirty: %v", err)
+	}
+	if dirty.Has(md.Fields().ByName("timeout_ms")) || dirty.Get(md.Fields().ByName("timeout_ms")).Int() != 5000 {
+		t.Fatalf("timeout_ms after clear: has=%v val=%d", dirty.Has(md.Fields().ByName("timeout_ms")), dirty.Get(md.Fields().ByName("timeout_ms")).Int())
+	}
+	if !dirty.Get(md.Fields().ByName("enabled")).Bool() {
+		t.Fatalf("enabled default want true")
+	}
+	if got := math.Float32bits(float32(dirty.Get(md.Fields().ByName("neg_zero_f32")).Float())); got != math.Float32bits(float32(math.Copysign(0, -1))) {
+		t.Fatalf("neg_zero_f32 default bits = %#x, want -0.0", got)
+	}
+	if got := math.Float64bits(dirty.Get(md.Fields().ByName("neg_zero_f64")).Float()); got != math.Float64bits(math.Copysign(0, -1)) {
+		t.Fatalf("neg_zero_f64 default bits = %#x, want -0.0", got)
+	}
+	if !math.IsInf(dirty.Get(md.Fields().ByName("pos_inf")).Float(), 1) {
+		t.Fatalf("pos_inf default want +Inf")
+	}
+	if !math.IsInf(dirty.Get(md.Fields().ByName("neg_inf")).Float(), -1) {
+		t.Fatalf("neg_inf default want -Inf")
+	}
+	if !math.IsNaN(dirty.Get(md.Fields().ByName("nan_val")).Float()) {
+		t.Fatalf("nan_val default want NaN")
+	}
+	if got := dirty.Get(md.Fields().ByName("host")).String(); got != "localhost\n\"世界\"" {
+		t.Fatalf("host default = %q", got)
+	}
+	if got := dirty.Get(md.Fields().ByName("magic")).Bytes(); !bytes.Equal(got, []byte{0x00, 0xff, 0xfe}) {
+		t.Fatalf("magic default = %x", got)
+	}
+	if got := dirty.Get(md.Fields().ByName("color")).Enum(); got != 1 {
+		t.Fatalf("color default = %d, want 1 (CLOSED_COLOR_RED)", got)
+	}
+	if got := dirty.Get(md.Fields().ByName("explicit_color")).Enum(); got != 2 {
+		t.Fatalf("explicit_color default = %d, want 2 (CLOSED_COLOR_BLUE)", got)
+	}
+	if got := dirty.Get(md.Fields().ByName("mode")).Enum(); got != 7 {
+		t.Fatalf("mode default = %d, want 7 (OPEN_MODE_FAST)", got)
+	}
+
+	// 3. Explicit presence preserves values equal to default, explicit zeros, +0.0, and unknown closed enum numbers.
+	pop := dynamicpb.NewMessage(md)
+	pop.Set(md.Fields().ByName("timeout_ms"), protoreflect.ValueOfInt32(5000))
+	pop.Set(md.Fields().ByName("enabled"), protoreflect.ValueOfBool(false))
+	pop.Set(md.Fields().ByName("neg_zero_f64"), protoreflect.ValueOfFloat64(0.0))
+	pop.Set(md.Fields().ByName("color"), protoreflect.ValueOfEnum(99))
+	pop.Set(md.Fields().ByName("explicit_color"), protoreflect.ValueOfEnum(-5))
+	palette := pop.Mutable(md.Fields().ByName("palette")).List()
+	palette.Append(protoreflect.ValueOfEnum(1))
+	palette.Append(protoreflect.ValueOfEnum(2))
+	palette.Append(protoreflect.ValueOfEnum(42))
+	labels := pop.Mutable(md.Fields().ByName("labels")).Map()
+	labels.Set(protoreflect.ValueOfString("primary").MapKey(), protoreflect.ValueOfEnum(1))
+	labels.Set(protoreflect.ValueOfString("future").MapKey(), protoreflect.ValueOfEnum(77))
+
+	wireBytes, err := Marshal(pop)
+	if err != nil {
+		t.Fatalf("Marshal populated: %v", err)
+	}
+	got := dynamicpb.NewMessage(md)
+	if err := Unmarshal(wireBytes, got); err != nil {
+		t.Fatalf("Unmarshal populated: %v", err)
+	}
+	if !got.Has(md.Fields().ByName("timeout_ms")) || got.Get(md.Fields().ByName("timeout_ms")).Int() != 5000 {
+		t.Fatalf("explicit timeout_ms=5000 lost presence or value")
+	}
+	if !got.Has(md.Fields().ByName("enabled")) || got.Get(md.Fields().ByName("enabled")).Bool() {
+		t.Fatalf("explicit enabled=false lost presence or value")
+	}
+	if !got.Has(md.Fields().ByName("neg_zero_f64")) || math.Float64bits(got.Get(md.Fields().ByName("neg_zero_f64")).Float()) != 0 {
+		t.Fatalf("explicit +0.0 on -0.0-default field failed")
+	}
+	if got.Get(md.Fields().ByName("color")).Enum() != 99 {
+		t.Fatalf("unknown closed enum = %d, want 99", got.Get(md.Fields().ByName("color")).Enum())
+	}
+	if got.Get(md.Fields().ByName("explicit_color")).Enum() != -5 {
+		t.Fatalf("negative unknown closed enum = %d, want -5", got.Get(md.Fields().ByName("explicit_color")).Enum())
+	}
+	if got.Get(md.Fields().ByName("palette")).List().Len() != 3 || got.Get(md.Fields().ByName("palette")).List().Get(2).Enum() != 42 {
+		t.Fatalf("repeated closed enum round-trip mismatch")
+	}
+	if got.Get(md.Fields().ByName("labels")).Map().Get(protoreflect.ValueOfString("future").MapKey()).Enum() != 77 {
+		t.Fatalf("map closed enum round-trip mismatch")
 	}
 }
