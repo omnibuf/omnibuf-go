@@ -6,7 +6,7 @@ replace github.com/omnibuf/omnibuf-go => ..
 
 require (
 	capnproto.org/go/capnp/v3 v3.1.0-alpha.2
-	github.com/google/flatbuffers v25.12.19+incompatible
+	github.com/google/flatbuffers v26.12.11+incompatible
 	github.com/hamba/avro/v2 v2.31.0
 	github.com/omnibuf/omnibuf-go v0.2.14
 	github.com/planetscale/vtprotobuf v0.6.0
