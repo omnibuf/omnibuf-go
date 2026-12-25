@@ -742,19 +742,55 @@ func validateValueWithDepth(b []byte, pos int, wt uint8, depth int) (int, bool) 
 func validateArrayBodyWithDepth(body []byte, p int, elemWT uint8, count, depth int) bool {
 	switch elemWT {
 	case WireBoolFalse:
-		if len(body)-p != count {
-			return false
-		}
-		for i := range count {
-			if body[p+i] > 1 {
-				return false
-			}
-		}
-		return true
+		return len(body)-p == count && validBoolBytes(body[p:p+count])
 	case WireFixed32, WireSfixed32, WireFloat32:
 		return len(body)-p == count*4
 	case WireFixed64, WireSfixed64, WireFloat64:
 		return len(body)-p == count*8
+	case WireString:
+		if count >= 4 && len(body)-p >= 32 && isASCIIBulk(body[p:]) {
+			for range count {
+				if p >= len(body) {
+					return false
+				}
+				b0 := body[p]
+				if b0&1 != 0 {
+					l := int(b0 >> 1)
+					p++
+					if l > len(body)-p {
+						return false
+					}
+					p += l
+				} else {
+					sLen, sn := DecodeVarint(body[p:])
+					if sn == 0 || sLen > uint64(len(body)-(p+sn)) {
+						return false
+					}
+					p += sn + int(sLen)
+				}
+			}
+			return p == len(body)
+		}
+	case WireUint, WireSint:
+		if count >= 8 {
+			i := 0
+			for i < count {
+				if count-i >= 8 && len(body)-p >= 8 && body[p]&1 != 0 {
+					if k := validate1BVarintsPrefix(body[p:], count-i); k > 0 {
+						p += k
+						i += k
+						continue
+					}
+				}
+				var ok bool
+				p, ok = fastSkipValue(body, p, elemWT)
+				if !ok {
+					return false
+				}
+				i++
+			}
+			return p == len(body)
+		}
 	}
 	for range count {
 		var ok bool

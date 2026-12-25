@@ -101,13 +101,14 @@ func ReadMapStringUint(packet []byte, fieldNum uint16, zeroCopy bool) (map[strin
 		if out == nil {
 			out = make(map[string]uint64, min(count, 4096))
 		}
+		asciiFast := count >= 4 && len(body)-p >= 32 && isASCIIBulk(body[p:])
 		for range count {
 			kLen, kn := DecodeVarint(body[p:])
 			if kn == 0 || kLen > uint64(len(body)-(p+kn)) {
 				return nil, false
 			}
 			p += kn
-			if !ValidUTF8(body[p : p+int(kLen)]) {
+			if !asciiFast && !ValidUTF8(body[p:p+int(kLen)]) {
 				return nil, false
 			}
 			k := DecodeStr(body[p:p+int(kLen)], zeroCopy)

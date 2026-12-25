@@ -111,6 +111,13 @@ func IsASCII(b []byte) bool {
 	return true
 }
 
+func isASCIIBulk(b []byte) bool {
+	if len(b) > 64 {
+		return isASCIILong(b)
+	}
+	return IsASCII(b)
+}
+
 // CopyStringAt copies s into dst starting at pos and returns pos + len(s).
 // Caller must ensure len(dst)-pos >= len(s).
 // Uses inline word copies for short strings to avoid runtime.memmove call overhead.

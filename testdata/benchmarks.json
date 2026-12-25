@@ -13,73 +13,73 @@
       "results": [
         {
           "name": "OmniBuf (Generated)",
-          "nsPerOp": 102,
-          "opsPerSec": 9759906,
+          "nsPerOp": 97,
+          "opsPerSec": 10266940,
           "wireBytes": 365,
           "highlight": true,
           "baseline": true
         },
         {
           "name": "Protobuf (vtprotobuf)",
-          "nsPerOp": 155,
-          "opsPerSec": 6444129,
+          "nsPerOp": 151,
+          "opsPerSec": 6626905,
           "wireBytes": 341
         },
         {
           "name": "OmniBuf (Go Struct Tags)",
-          "nsPerOp": 381,
-          "opsPerSec": 2622194,
+          "nsPerOp": 373,
+          "opsPerSec": 2680965,
           "wireBytes": 366,
           "highlight": true
         },
         {
           "name": "Avro (Raw Binary)",
-          "nsPerOp": 531,
-          "opsPerSec": 1881538,
+          "nsPerOp": 401,
+          "opsPerSec": 2496256,
           "bytesPerOp": 320,
           "allocsPerOp": 1,
           "wireBytes": 313
         },
         {
           "name": "FlatBuffers",
-          "nsPerOp": 582,
-          "opsPerSec": 1718981,
+          "nsPerOp": 560,
+          "opsPerSec": 1784758,
           "wireBytes": 600
         },
         {
           "name": "Protobuf",
-          "nsPerOp": 586,
-          "opsPerSec": 1705146,
+          "nsPerOp": 565,
+          "opsPerSec": 1768659,
           "wireBytes": 341
         },
         {
           "name": "Cap'n Proto",
-          "nsPerOp": 897,
-          "opsPerSec": 1115076,
+          "nsPerOp": 699,
+          "opsPerSec": 1431229,
           "bytesPerOp": 720,
           "allocsPerOp": 3,
           "wireBytes": 560
         },
         {
           "name": "JSON (encoding/json)",
-          "nsPerOp": 1472,
-          "opsPerSec": 679348,
+          "nsPerOp": 1277,
+          "opsPerSec": 783085,
           "bytesPerOp": 896,
           "allocsPerOp": 1,
           "wireBytes": 803
         },
         {
           "name": "MessagePack",
-          "nsPerOp": 1829,
-          "opsPerSec": 546687,
+          "nsPerOp": 1508,
+          "opsPerSec": 663130,
           "bytesPerOp": 2056,
           "allocsPerOp": 7,
           "wireBytes": 656
         },
         {
           "name": "JSON (encoding/json/v2)",
-          "nsPerOp": 1478,
-          "opsPerSec": 676407,
+          "nsPerOp": 1283,
+          "opsPerSec": 779423,
           "bytesPerOp": 896,
           "allocsPerOp": 1,
           "wireBytes": 803
@@ -93,78 +93,78 @@
       "results": [
         {
           "name": "OmniBuf (Generated)",
-          "nsPerOp": 106,
-          "opsPerSec": 9462528,
+          "nsPerOp": 102,
+          "opsPerSec": 9784736,
           "highlight": true,
           "baseline": true
         },
         {
           "name": "Protobuf (vtprotobuf)",
-          "nsPerOp": 163,
-          "opsPerSec": 6140997
+          "nsPerOp": 158,
+          "opsPerSec": 6329114
         },
         {
           "name": "FlatBuffers",
-          "nsPerOp": 209,
-          "opsPerSec": 4788813
+          "nsPerOp": 214,
+          "opsPerSec": 4677268
         },
         {
           "name": "OmniBuf (Safe Alloc)",
-          "nsPerOp": 508,
-          "opsPerSec": 1967420,
+          "nsPerOp": 376,
+          "opsPerSec": 2663116,
           "bytesPerOp": 792,
           "allocsPerOp": 12,
           "highlight": true
         },
         {
           "name": "OmniBuf (Go Struct Tags)",
-          "nsPerOp": 360,
-          "opsPerSec": 2775465,
+          "nsPerOp": 336,
+          "opsPerSec": 2980626,
           "highlight": true
         },
         {
           "name": "Avro (Raw Binary)",
-          "nsPerOp": 540,
-          "opsPerSec": 1851098,
+          "nsPerOp": 403,
+          "opsPerSec": 2478929,
           "bytesPerOp": 211
         },
         {
           "name": "Protobuf (vtprotobuf Safe)",
-          "nsPerOp": 776,
-          "opsPerSec": 1288261,
+          "nsPerOp": 559,
+          "opsPerSec": 1789869,
           "bytesPerOp": 880,
           "allocsPerOp": 24
         },
         {
           "name": "Cap'n Proto",
-          "nsPerOp": 666,
-          "opsPerSec": 1501592,
+          "nsPerOp": 545,
+          "opsPerSec": 1836210,
           "bytesPerOp": 240,
           "allocsPerOp": 4
         },
         {
           "name": "Protobuf",
-          "nsPerOp": 1230,
-          "opsPerSec": 812744,
+          "nsPerOp": 893,
+          "opsPerSec": 1120448,
           "bytesPerOp": 880,
           "allocsPerOp": 24
         },
         {
           "name": "MessagePack",
-          "nsPerOp": 2403,
-          "opsPerSec": 416181,
+          "nsPerOp": 2067,
+          "opsPerSec": 483793,
           "bytesPerOp": 352,
           "allocsPerOp": 15
         },
         {
           "name": "JSON (encoding/json/v2)",
-          "nsPerOp": 2497,
-          "opsPerSec": 400545
+          "nsPerOp": 2396,
+          "opsPerSec": 417362
         },
         {
           "name": "JSON (encoding/json)",
-          "nsPerOp": 3248,
-          "opsPerSec": 307863
+          "nsPerOp": 3114,
+          "opsPerSec": 321130
         }
       ]
     },
@@ -176,43 +176,43 @@
         {
           "name": "Cap'n Proto",
           "nsPerOp": 5,
-          "opsPerSec": 202093691
+          "opsPerSec": 212044105
         },
         {
           "name": "FlatBuffers",
-          "nsPerOp": 28,
-          "opsPerSec": 36284470
+          "nsPerOp": 27,
+          "opsPerSec": 37425150
         },
         {
           "name": "OmniBuf",
-          "nsPerOp": 82,
-          "opsPerSec": 12238105,
+          "nsPerOp": 79,
+          "opsPerSec": 12666244,
           "highlight": true,
           "baseline": true
         },
         {
           "name": "Protobuf (vtprotobuf)",
-          "nsPerOp": 207,
-          "opsPerSec": 4825323
+          "nsPerOp": 202,
+          "opsPerSec": 4945598
         },
         {
           "name": "Avro (Raw Binary)",
-          "nsPerOp": 598,
-          "opsPerSec": 1671123,
+          "nsPerOp": 465,
+          "opsPerSec": 2149151,
           "bytesPerOp": 1504,
           "allocsPerOp": 4
         },
         {
           "name": "MessagePack",
-          "nsPerOp": 727,
-          "opsPerSec": 1374684,
+          "nsPerOp": 593,
+          "opsPerSec": 1685488,
           "bytesPerOp": 160,
           "allocsPerOp": 14
         },
         {
           "name": "Protobuf",
-          "nsPerOp": 1272,
-          "opsPerSec": 785916,
+          "nsPerOp": 941,
+          "opsPerSec": 1062699,
           "bytesPerOp": 1072,
           "allocsPerOp": 25
         }
@@ -225,61 +225,61 @@
       "results": [
         {
           "name": "OmniBuf (Opaque Splice)",
-          "nsPerOp": 222,
-          "opsPerSec": 4503287,
+          "nsPerOp": 220,
+          "opsPerSec": 4541326,
           "highlight": true,
           "baseline": true
         },
         {
           "name": "Protobuf (vtprotobuf)",
-          "nsPerOp": 361,
-          "opsPerSec": 2767323
+          "nsPerOp": 353,
+          "opsPerSec": 2836879
         },
         {
           "name": "FlatBuffers",
-          "nsPerOp": 802,
-          "opsPerSec": 1246106
+          "nsPerOp": 784,
+          "opsPerSec": 1275348
         },
         {
           "name": "Avro (Raw Binary)",
-          "nsPerOp": 1077,
-          "opsPerSec": 928505,
-          "bytesPerOp": 531,
+          "nsPerOp": 833,
+          "opsPerSec": 1200768,
+          "bytesPerOp": 532,
           "allocsPerOp": 1
         },
         {
           "name": "Protobuf",
-          "nsPerOp": 1909,
-          "opsPerSec": 523780,
+          "nsPerOp": 1563,
+          "opsPerSec": 639795,
           "bytesPerOp": 1072,
           "allocsPerOp": 25
         },
         {
           "name": "Cap'n Proto",
-          "nsPerOp": 1616,
-          "opsPerSec": 618735,
+          "nsPerOp": 1394,
+          "opsPerSec": 717360,
           "bytesPerOp": 960,
           "allocsPerOp": 7
         },
         {
           "name": "MessagePack",
-          "nsPerOp": 4432,
-          "opsPerSec": 225611,
-          "bytesPerOp": 2408,
+          "nsPerOp": 3740,
+          "opsPerSec": 267380,
+          "bytesPerOp": 2410,
           "allocsPerOp": 22
         },
         {
           "name": "JSON (encoding/json/v2)",
-          "nsPerOp": 4157,
-          "opsPerSec": 240581,
-          "bytesPerOp": 896,
+          "nsPerOp": 3750,
+          "opsPerSec": 266667,
+          "bytesPerOp": 898,
           "allocsPerOp": 1
         },
         {
           "name": "JSON (encoding/json)",
-          "nsPerOp": 4909,
-          "opsPerSec": 203716,
-          "bytesPerOp": 896,
+          "nsPerOp": 4540,
+          "opsPerSec": 220264,
+          "bytesPerOp": 898,
           "allocsPerOp": 1
         }
       ]
@@ -291,74 +291,74 @@
       "results": [
         {
           "name": "OmniBuf (Generated)",
-          "nsPerOp": 635,
-          "opsPerSec": 1575696,
+          "nsPerOp": 651,
+          "opsPerSec": 1535862,
           "wireBytes": 39255,
           "highlight": true,
           "baseline": true
         },
         {
           "name": "Protobuf (vtprotobuf)",
-          "nsPerOp": 710,
-          "opsPerSec": 1407539,
+          "nsPerOp": 701,
+          "opsPerSec": 1426330,
           "wireBytes": 39227
         },
         {
           "name": "OmniBuf (Go Struct Tags)",
-          "nsPerOp": 1196,
-          "opsPerSec": 836400,
+          "nsPerOp": 1178,
+          "opsPerSec": 848896,
           "wireBytes": 39256,
           "highlight": true
         },
         {
           "name": "Avro (Raw Binary)",
-          "nsPerOp": 6344,
-          "opsPerSec": 157634,
-          "bytesPerOp": 40961,
+          "nsPerOp": 6254,
+          "opsPerSec": 159898,
+          "bytesPerOp": 40990,
           "allocsPerOp": 1,
           "wireBytes": 39196
         },
         {
           "name": "FlatBuffers",
-          "nsPerOp": 1139,
-          "opsPerSec": 877809,
+          "nsPerOp": 1129,
+          "opsPerSec": 885740,
           "wireBytes": 39488
         },
         {
           "name": "Protobuf",
-          "nsPerOp": 1796,
-          "opsPerSec": 556669,
+          "nsPerOp": 1722,
+          "opsPerSec": 580720,
           "wireBytes": 39227
         },
         {
           "name": "Cap'n Proto",
-          "nsPerOp": 7920,
-          "opsPerSec": 126256,
+          "nsPerOp": 7305,
+          "opsPerSec": 136893,
           "bytesPerOp": 41104,
           "allocsPerOp": 3,
           "wireBytes": 39448
         },
         {
           "name": "JSON (encoding/json)",
-          "nsPerOp": 34459,
-          "opsPerSec": 29020,
-          "bytesPerOp": 40962,
+          "nsPerOp": 32351,
+          "opsPerSec": 30911,
+          "bytesPerOp": 40978,
           "allocsPerOp": 1,
           "wireBytes": 39681
         },
         {
           "name": "MessagePack",
-          "nsPerOp": 10263,
-          "opsPerSec": 97441,
-          "bytesPerOp": 71434,
+          "nsPerOp": 11429,
+          "opsPerSec": 87497,
+          "bytesPerOp": 71464,
           "allocsPerOp": 7,
           "wireBytes": 39538
         },
         {
           "name": "JSON (encoding/json/v2)",
-          "nsPerOp": 35699,
-          "opsPerSec": 28012,
-          "bytesPerOp": 40962,
+          "nsPerOp": 30584,
+          "opsPerSec": 32697,
+          "bytesPerOp": 40976,
           "allocsPerOp": 1,
           "wireBytes": 39681
         }
@@ -371,8 +371,8 @@
       "results": [
         {
           "name": "OmniBuf (Opaque Splice)",
-          "nsPerOp": 930,
-          "opsPerSec": 1074853,
+          "nsPerOp": 843,
+          "opsPerSec": 1186662,
           "bytesPerOp": 112,
           "allocsPerOp": 1,
           "highlight": true,
@@ -380,54 +380,54 @@
         },
         {
           "name": "Protobuf (vtprotobuf)",
-          "nsPerOp": 1804,
-          "opsPerSec": 554447
+          "nsPerOp": 2354,
+          "opsPerSec": 424809
         },
         {
           "name": "FlatBuffers",
-          "nsPerOp": 3011,
-          "opsPerSec": 332071
+          "nsPerOp": 3012,
+          "opsPerSec": 332005
         },
         {
           "name": "Avro (Raw Binary)",
-          "nsPerOp": 7849,
-          "opsPerSec": 127402,
-          "bytesPerOp": 22786,
+          "nsPerOp": 5756,
+          "opsPerSec": 173732,
+          "bytesPerOp": 22933,
           "allocsPerOp": 2
         },
         {
           "name": "Protobuf",
-          "nsPerOp": 8254,
-          "opsPerSec": 121153,
+          "nsPerOp": 6700,
+          "opsPerSec": 149254,
           "bytesPerOp": 4576,
           "allocsPerOp": 83
         },
         {
           "name": "Cap'n Proto",
-          "nsPerOp": 8608,
-          "opsPerSec": 116176,
-          "bytesPerOp": 24961,
+          "nsPerOp": 7336,
+          "opsPerSec": 136314,
+          "bytesPerOp": 24970,
           "allocsPerOp": 7
         },
         {
           "name": "MessagePack",
-          "nsPerOp": 28127,
-          "opsPerSec": 35554,
-          "bytesPerOp": 72800,
+          "nsPerOp": 23580,
+          "opsPerSec": 42409,
+          "bytesPerOp": 72866,
           "allocsPerOp": 50
         },
         {
           "name": "JSON (encoding/json/v2)",
-          "nsPerOp": 34337,
-          "opsPerSec": 29123,
-          "bytesPerOp": 24578,
+          "nsPerOp": 30528,
+          "opsPerSec": 32757,
+          "bytesPerOp": 24814,
           "allocsPerOp": 1
         },
         {
           "name": "JSON (encoding/json)",
-          "nsPerOp": 37809,
-          "opsPerSec": 26449,
-          "bytesPerOp": 24578,
+          "nsPerOp": 34120,
+          "opsPerSec": 29308,
+          "bytesPerOp": 24867,
           "allocsPerOp": 1
         }
       ]

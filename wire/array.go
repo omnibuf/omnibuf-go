@@ -103,21 +103,12 @@ func EncodeBytesArr(dst []byte, items [][]byte) []byte {
 	return BackpatchContainerLen(dst, p)
 }
 func EncodeBoolArr(dst []byte, items []bool) []byte {
-	p := len(dst)
-	dst = append(dst, 0, 0, WireBoolFalse)
-	dst = AppendVarint(dst, uint64(len(items)))
-	for _, v := range items {
-		if v {
-			dst = append(dst, 1)
-		} else {
-			dst = append(dst, 0)
-		}
-	}
-	if d := len(dst) - p; d <= 16385 {
-		binary.LittleEndian.PutUint16(dst[p:], uint16(d<<2-6))
+	dst = appendFixedArrHeader(dst, WireBoolFalse, len(items), 1)
+	if len(items) == 0 {
 		return dst
 	}
-	return BackpatchContainerLen(dst, p)
+	raw := unsafe.Slice((*byte)(unsafe.Pointer(&items[0])), len(items))
+	return append(dst, raw...)
 }
 func EncodeUintArr[T intOrUint](dst []byte, items []T) []byte {
 	p := len(dst)
@@ -230,6 +221,32 @@ func AppendStringArrBody(dst []string, body []byte, zeroCopy bool) ([]string, bo
 	}
 	c := int(cu)
 	dst, start := growSlice(dst, c)
+	if c >= 4 && len(body)-p >= 32 && isASCIIBulk(body[p:]) {
+		for i := 0; i < c; i++ {
+			if p >= len(body) {
+				return nil, false
+			}
+			b0 := body[p]
+			var l int
+			if b0&1 != 0 {
+				l = int(b0 >> 1)
+				p++
+			} else {
+				lu, n := DecodeVarint(body[p:])
+				if n == 0 || lu > uint64(len(body)-p-n) {
+					return nil, false
+				}
+				l = int(lu)
+				p += n
+			}
+			if l > len(body)-p {
+				return nil, false
+			}
+			dst[start+i] = DecodeStr(body[p:p+l], zeroCopy)
+			p += l
+		}
+		return dst, p == len(body)
+	}
 	for i := 0; i < c; i++ {
 		l, n := DecodeVarint(body[p:])
 		if n == 0 || l > uint64(len(body)-p-n) {
@@ -276,14 +293,16 @@ func AppendBoolArrBody(dst []bool, body []byte) ([]bool, bool) {
 	if !ok || e != WireBoolFalse {
 		return nil, false
 	}
-	dst, start := growSlice(dst, c)
-	for i := 0; i < c; i++ {
-		v := body[p+i]
-		if v > 1 {
-			return nil, false
-		}
-		dst[start+i] = v == 1
+	if c == 0 {
+		dst, _ = growSlice(dst, 0)
+		return dst, true
 	}
+	if !validBoolBytes(body[p : p+c]) {
+		return nil, false
+	}
+	dst, start := growSlice(dst, c)
+	out := unsafe.Slice((*byte)(unsafe.Pointer(&dst[start])), c)
+	copy(out, body[p:p+c])
 	return dst, true
 }
 func AppendUintArrBody[T intOrUint](dst []T, body []byte) ([]T, bool) {
@@ -297,12 +316,34 @@ func AppendUintArrBody[T intOrUint](dst []T, body []byte) ([]T, bool) {
 	}
 	c := int(cu)
 	dst, start := growSlice(dst, c)
-	for i := 0; i < c; i++ {
-		v, n := DecodeVarint(body[p:])
-		if n == 0 {
+	i := 0
+	if c >= 8 {
+		if u32s, ok := any(dst[start:]).([]uint32); ok {
+			for i < c {
+				if c-i >= 8 && len(body)-p >= 8 && body[p]&1 != 0 {
+					if k := decode1BVarintsUint32(body[p:], u32s[i:]); k > 0 {
+						p += k
+						i += k
+						continue
+					}
+				}
+				v, vn := DecodeVarint(body[p:])
+				if vn == 0 {
+					return nil, false
+				}
+				p += vn
+				u32s[i] = uint32(v)
+				i++
+			}
+			return dst, p == len(body)
+		}
+	}
+	for ; i < c; i++ {
+		v, vn := DecodeVarint(body[p:])
+		if vn == 0 {
 			return nil, false
 		}
-		p += n
+		p += vn
 		dst[start+i] = T(v)
 	}
 	return dst, p == len(body)
@@ -318,12 +359,34 @@ func AppendSintArrBody[T intOrUint](dst []T, body []byte) ([]T, bool) {
 	}
 	c := int(cu)
 	dst, start := growSlice(dst, c)
-	for i := 0; i < c; i++ {
-		v, n := DecodeVarint(body[p:])
-		if n == 0 {
+	i := 0
+	if c >= 8 {
+		if i32s, ok := any(dst[start:]).([]int32); ok {
+			for i < c {
+				if c-i >= 8 && len(body)-p >= 8 && body[p]&1 != 0 {
+					if k := decode1BVarintsInt32(body[p:], i32s[i:]); k > 0 {
+						p += k
+						i += k
+						continue
+					}
+				}
+				v, vn := DecodeVarint(body[p:])
+				if vn == 0 {
+					return nil, false
+				}
+				p += vn
+				i32s[i] = int32(DecodeZigZag(v))
+				i++
+			}
+			return dst, p == len(body)
+		}
+	}
+	for ; i < c; i++ {
+		v, vn := DecodeVarint(body[p:])
+		if vn == 0 {
 			return nil, false
 		}
-		p += n
+		p += vn
 		dst[start+i] = T(DecodeZigZag(v))
 	}
 	return dst, p == len(body)
