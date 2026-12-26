@@ -8,8 +8,8 @@ replace (
 )
 
 require (
-	github.com/omnibuf/omnibuf-go v0.2.15
-	github.com/omnibuf/omnibuf-go/omnibufproto v0.2.15
+	github.com/omnibuf/omnibuf-go v0.2.17
+	github.com/omnibuf/omnibuf-go/omnibufproto v0.2.17
 	google.golang.org/grpc v1.86.0
 )
 
