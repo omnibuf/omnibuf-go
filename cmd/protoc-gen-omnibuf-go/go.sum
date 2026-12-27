@@ -4,5 +4,7 @@ github.com/omnibuf/omnibuf-go v0.2.14 h1:Y+BFfyUDbrJOLR648Q/xvscPDzaVl8Jp7Bbk9KN
 github.com/omnibuf/omnibuf-go v0.2.14/go.mod h1:wrcpM54pcS4exzDj7xo7aa/ivD2GrFzmXV63FwMETNI=
 github.com/omnibuf/omnibuf-go v0.2.15 h1:XXWIeueq4dPRTl/8W5SwcYo3N2RplBchE8UdmA+GV5E=
 github.com/omnibuf/omnibuf-go v0.2.15/go.mod h1:wrcpM54pcS4exzDj7xo7aa/ivD2GrFzmXV63FwMETNI=
+github.com/omnibuf/omnibuf-go v0.2.17 h1:o/5+Y+wq37fq67QOwBwchEOQ0aDTqIm9mG4zDqe5SHk=
+github.com/omnibuf/omnibuf-go v0.2.17/go.mod h1:wrcpM54pcS4exzDj7xo7aa/ivD2GrFzmXV63FwMETNI=
 google.golang.org/protobuf v1.37.0-rc.1 h1:RQUh2I7V8DjoPJlj2K1BXNUKIOpK2ZdPRfG0HK766Yg=
 google.golang.org/protobuf v1.37.0-rc.1/go.mod h1:X7eSFOSeyjM8zqq7vd+xpgLluojDTuH3nwq1zr6OCKg=
