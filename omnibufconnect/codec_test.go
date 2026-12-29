@@ -3,6 +3,7 @@ package omnibufconnect
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/omnibuf/omnibuf-go"
+	"github.com/omnibuf/omnibuf-go/omnibufproto"
 )
 
 type pingRequest struct {
@@ -160,5 +162,39 @@ func TestMarshalWriteStableDeterministic(t *testing.T) {
 		if !bytes.Equal(first.Bytes(), next.Bytes()) {
 			t.Fatalf("non-deterministic output on iter %d", i)
 		}
+	}
+}
+
+type boundedCountingReader struct {
+	totalRead int64
+	failAfter int64
+}
+
+func (r *boundedCountingReader) Read(p []byte) (int, error) {
+	if r.totalRead > r.failAfter {
+		return 0, errors.New("reader read past cap")
+	}
+	for i := range p {
+		p[i] = 0xAA
+	}
+	r.totalRead += int64(len(p))
+	return len(p), nil
+}
+
+func TestUnmarshalReadPreCapsMaxBytes(t *testing.T) {
+	const limit = 32
+	c := &Codec{
+		UnmarshalOptions: omnibufproto.UnmarshalOptions{
+			MaxBytes: limit,
+		},
+	}
+	src := &boundedCountingReader{failAfter: limit + 1}
+	var req pingRequest
+	err := c.UnmarshalRead(context.Background(), src, &req)
+	if !errors.Is(err, omnibuf.ErrMessageTooLarge) {
+		t.Fatalf("UnmarshalRead(oversized stream) = %v, want ErrMessageTooLarge", err)
+	}
+	if src.totalRead > limit+1 {
+		t.Fatalf("UnmarshalRead consumed %d bytes, want <= %d", src.totalRead, limit+1)
 	}
 }

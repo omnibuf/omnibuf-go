@@ -74,10 +74,24 @@ func (x *AllTypesSubMsg) MarshalOmniBufAppend(dst []byte) []byte {
 	return dst[:pos]
 }
 
+func (x *AllTypesSubMsg) marshalOmniBufAppendDepth(dst []byte, depth int) ([]byte, error) {
+	if depth > omnibuf.MaxNestingDepth {
+		return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
+	}
+	return x.MarshalOmniBufAppend(dst), nil
+}
+
 // ValidateOmniBufUTF8 verifies that all string fields in AllTypesSubMsg contain valid UTF-8.
 func (x *AllTypesSubMsg) ValidateOmniBufUTF8() error {
+	return x.validateOmniBufUTF8Depth(0)
+}
+
+func (x *AllTypesSubMsg) validateOmniBufUTF8Depth(depth int) error {
 	if x == nil {
 		return nil
+	}
+	if depth > omnibuf.MaxNestingDepth {
+		return fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
 	}
 	if !wire.ValidUTF8String(x.Label) {
 		return fmt.Errorf("omnibuf: field label: string contains invalid UTF-8")
@@ -90,10 +104,10 @@ func (x *AllTypesSubMsg) TryMarshalOmniBufAppend(dst []byte) ([]byte, error) {
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufAppend(dst), nil
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 var _omnibufField0_AllTypesSubMsg = []byte{0x19, 0xba, 0x00, 0x35, 0x1d, 0x41, 0x6c, 0x6c, 0x54, 0x79, 0x70, 0x65, 0x73, 0x53, 0x75, 0x62, 0x4d, 0x73, 0x67, 0x5d, 0x6e, 0x00, 0x00, 0x0a, 0x09, 0x03, 0x05, 0x69, 0x64, 0x05, 0x0b, 0x6c, 0x61, 0x62, 0x65, 0x6c, 0x07, 0x09, 0x66, 0x6c, 0x61, 0x67, 0x09, 0x0b, 0x73, 0x63, 0x6f, 0x72, 0x65}
@@ -109,10 +123,11 @@ func (x *AllTypesSubMsg) TryMarshalOmniBufSelfDescribingAppend(dst []byte) ([]by
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufSelfDescribingAppend(dst), nil
+	dst = append(dst, _omnibufField0_AllTypesSubMsg...)
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 //go:noinline
@@ -343,33 +358,41 @@ func (x OpaqueAllTypesSubMsg) GetScore() int64 {
 func (x *OpaqueAllTypesSubMsg) SetScore(v int64) { x.f_score = v; x.dirty |= (uint64(1) << 4) }
 
 func (x *OpaqueAllTypesSubMsg) appendDirtyField(b []byte, fnum uint16) []byte {
+	out, err := x.tryAppendDirtyField(b, fnum)
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func (x *OpaqueAllTypesSubMsg) tryAppendDirtyField(b []byte, fnum uint16) ([]byte, error) {
 	switch fnum {
 	case 1:
 		if x.f_id == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x21)
-		return wire.AppendVarint(b, uint64(x.f_id))
+		return wire.AppendVarint(b, uint64(x.f_id)), nil
 	case 2:
 		if len(x.f_label) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x55)
 		b = wire.AppendVarint(b, uint64(len(x.f_label)))
-		return append(b, x.f_label...)
+		return append(b, x.f_label...), nil
 	case 3:
 		if !x.f_flag {
-			return b
+			return b, nil
 		}
-		return wire.AppendVarint(b, 51)
+		return wire.AppendVarint(b, 51), nil
 	case 4:
 		if x.f_score == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x83)
-		return wire.AppendVarint(b, wire.EncodeZigZag(x.f_score))
+		return wire.AppendVarint(b, wire.EncodeZigZag(x.f_score)), nil
 	}
-	return b
+	return b, nil
 }
 
 func (x *OpaqueAllTypesSubMsg) validateDirtyUTF8() error {
@@ -398,7 +421,7 @@ func (x *OpaqueAllTypesSubMsg) TryMarshalAppend(dst []byte) ([]byte, error) {
 	if err := x.validateDirtyUTF8(); err != nil {
 		return nil, err
 	}
-	return wire.TrySpliceFields(dst, x.raw, x.dirty, 4, x.appendDirtyField)
+	return wire.TrySpliceFieldsErr(dst, x.raw, x.dirty, 4, x.tryAppendDirtyField)
 }
 
 // Marshal re-serializes OpaqueAllTypesSubMsg into a newly allocated packet, returning an error if x.raw is corrupt.
@@ -426,6 +449,17 @@ func (x *TestAllTypes) MinWireSizeOmniBuf(depth int) int {
 
 // MarshalOmniBufAppend encodes TestAllTypes in a single forward pass using generated field tags.
 func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
+	out, err := x.marshalOmniBufAppendDepth(dst, 0)
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func (x *TestAllTypes) marshalOmniBufAppendDepth(dst []byte, depth int) ([]byte, error) {
+	if depth > omnibuf.MaxNestingDepth {
+		return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
+	}
 	if dst == nil {
 		minSize := x.MinWireSizeOmniBuf(0)
 		dst = make([]byte, 0, max(32, minSize+minSize/4+16))
@@ -464,11 +498,19 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 		lenPos_7 := len(dst)
 		if x.F8SubMsg.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {
 			dst = append(dst, 0, 0, 0, 0)
-			dst = x.F8SubMsg.MarshalOmniBufAppend(dst)
+			var err error
+			dst, err = x.F8SubMsg.marshalOmniBufAppendDepth(dst, depth+1)
+			if err != nil {
+				return nil, err
+			}
 			dst = wire.BackpatchContainerLen4(dst, lenPos_7)
 		} else {
 			dst = append(dst, 0, 0)
-			dst = x.F8SubMsg.MarshalOmniBufAppend(dst)
+			var err error
+			dst, err = x.F8SubMsg.marshalOmniBufAppendDepth(dst, depth+1)
+			if err != nil {
+				return nil, err
+			}
 			if d := len(dst) - lenPos_7; d == 2 {
 				dst[lenPos_7] = 0x01
 				dst = dst[:lenPos_7+1]
@@ -480,6 +522,9 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 		}
 	}
 	if len(x.F9StringArr) > 0 {
+		if depth+1 > omnibuf.MaxNestingDepth {
+			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+1, omnibuf.MaxNestingDepth)
+		}
 		dst = append(dst, 0x76, 0x02)
 		arrMin_8 := 2
 		for _, s := range x.F9StringArr {
@@ -507,6 +552,9 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 		}
 	}
 	if len(x.F10Uint32Arr) > 0 {
+		if depth+1 > omnibuf.MaxNestingDepth {
+			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+1, omnibuf.MaxNestingDepth)
+		}
 		dst = append(dst, 0xb6, 0x02)
 		lenPos_9 := len(dst)
 		dst = append(dst, 0, 0, wire.WireUint)
@@ -521,6 +569,9 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 		}
 	}
 	if len(x.F11SubMsgArr) > 0 {
+		if depth+2 > omnibuf.MaxNestingDepth {
+			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+2, omnibuf.MaxNestingDepth)
+		}
 		dst = append(dst, 0xf6, 0x02)
 		arrMin_10 := 2
 		for _, elem := range x.F11SubMsgArr {
@@ -534,12 +585,20 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 				eLenPos := len(dst)
 				if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {
 					dst = append(dst, 0, 0, 0, 0)
-					dst = elem.MarshalOmniBufAppend(dst)
+					var err error
+					dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)
+					if err != nil {
+						return nil, err
+					}
 					dst = wire.BackpatchContainerLen4(dst, eLenPos)
 				} else {
 					dst = append(dst, 0, 0)
 					if elem != nil {
-						dst = elem.MarshalOmniBufAppend(dst)
+						var err error
+						dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)
+						if err != nil {
+							return nil, err
+						}
 					}
 					if d := len(dst) - eLenPos; d == 2 {
 						dst[eLenPos] = 0x01
@@ -559,7 +618,11 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 				eLenPos := len(dst)
 				dst = append(dst, 0, 0)
 				if elem != nil {
-					dst = elem.MarshalOmniBufAppend(dst)
+					var err error
+					dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)
+					if err != nil {
+						return nil, err
+					}
 				}
 				if d := len(dst) - eLenPos; d == 2 {
 					dst[eLenPos] = 0x01
@@ -578,6 +641,9 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 		}
 	}
 	if len(x.F12MapStrUint) > 0 {
+		if depth+1 > omnibuf.MaxNestingDepth {
+			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+1, omnibuf.MaxNestingDepth)
+		}
 		dst = append(dst, 0x3a, 0x03)
 		dst = wire.EncodeMapStringUint(dst, x.F12MapStrUint, true)
 	}
@@ -604,19 +670,26 @@ func (x *TestAllTypes) MarshalOmniBufAppend(dst []byte) []byte {
 		dst = wire.AppendVarint(dst, uint64(len(x.F20OverflowStr)))
 		dst = append(dst, x.F20OverflowStr...)
 	}
-	return dst
+	return dst, nil
 }
 
 // ValidateOmniBufUTF8 verifies that all string fields in TestAllTypes contain valid UTF-8.
 func (x *TestAllTypes) ValidateOmniBufUTF8() error {
+	return x.validateOmniBufUTF8Depth(0)
+}
+
+func (x *TestAllTypes) validateOmniBufUTF8Depth(depth int) error {
 	if x == nil {
 		return nil
+	}
+	if depth > omnibuf.MaxNestingDepth {
+		return fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
 	}
 	if !wire.ValidUTF8String(x.F6String) {
 		return fmt.Errorf("omnibuf: field f6_string: string contains invalid UTF-8")
 	}
 	if x.F8SubMsg != nil {
-		if err := x.F8SubMsg.ValidateOmniBufUTF8(); err != nil {
+		if err := x.F8SubMsg.validateOmniBufUTF8Depth(depth + 1); err != nil {
 			return err
 		}
 	}
@@ -627,7 +700,7 @@ func (x *TestAllTypes) ValidateOmniBufUTF8() error {
 	}
 	for _, elem := range x.F11SubMsgArr {
 		if elem != nil {
-			if err := elem.ValidateOmniBufUTF8(); err != nil {
+			if err := elem.validateOmniBufUTF8Depth(depth + 2); err != nil {
 				return err
 			}
 		}
@@ -648,10 +721,10 @@ func (x *TestAllTypes) TryMarshalOmniBufAppend(dst []byte) ([]byte, error) {
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufAppend(dst), nil
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 var _omnibufField0_TestAllTypes = []byte{0x19, 0x6a, 0x05, 0x35, 0x19, 0x54, 0x65, 0x73, 0x74, 0x41, 0x6c, 0x6c, 0x54, 0x79, 0x70, 0x65, 0x73, 0x5d, 0x86, 0x03, 0x00, 0x0a, 0x23, 0x03, 0x13, 0x66, 0x31, 0x5f, 0x75, 0x69, 0x6e, 0x74, 0x33, 0x32, 0x05, 0x13, 0x66, 0x32, 0x5f, 0x75, 0x69, 0x6e, 0x74, 0x36, 0x34, 0x07, 0x13, 0x66, 0x33, 0x5f, 0x73, 0x69, 0x6e, 0x74, 0x33, 0x32, 0x09, 0x13, 0x66, 0x34, 0x5f, 0x73, 0x69, 0x6e, 0x74, 0x36, 0x34, 0x0b, 0x0f, 0x66, 0x35, 0x5f, 0x62, 0x6f, 0x6f, 0x6c, 0x0d, 0x13, 0x66, 0x36, 0x5f, 0x73, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x0f, 0x11, 0x66, 0x37, 0x5f, 0x62, 0x79, 0x74, 0x65, 0x73, 0x11, 0x15, 0x66, 0x38, 0x5f, 0x73, 0x75, 0x62, 0x5f, 0x6d, 0x73, 0x67, 0x13, 0x1b, 0x66, 0x39, 0x5f, 0x73, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x5f, 0x61, 0x72, 0x72, 0x15, 0x1d, 0x66, 0x31, 0x30, 0x5f, 0x75, 0x69, 0x6e, 0x74, 0x33, 0x32, 0x5f, 0x61, 0x72, 0x72, 0x17, 0x1f, 0x66, 0x31, 0x31, 0x5f, 0x73, 0x75, 0x62, 0x5f, 0x6d, 0x73, 0x67, 0x5f, 0x61, 0x72, 0x72, 0x19, 0x21, 0x66, 0x31, 0x32, 0x5f, 0x6d, 0x61, 0x70, 0x5f, 0x73, 0x74, 0x72, 0x5f, 0x75, 0x69, 0x6e, 0x74, 0x1b, 0x17, 0x66, 0x31, 0x33, 0x5f, 0x66, 0x6c, 0x6f, 0x61, 0x74, 0x33, 0x32, 0x1d, 0x17, 0x66, 0x31, 0x34, 0x5f, 0x66, 0x6c, 0x6f, 0x61, 0x74, 0x36, 0x34, 0x1f, 0x17, 0x66, 0x31, 0x35, 0x5f, 0x66, 0x69, 0x78, 0x65, 0x64, 0x33, 0x32, 0x21, 0x17, 0x66, 0x31, 0x36, 0x5f, 0x66, 0x69, 0x78, 0x65, 0x64, 0x36, 0x34, 0x29, 0x21, 0x66, 0x32, 0x30, 0x5f, 0x6f, 0x76, 0x65, 0x72, 0x66, 0x6c, 0x6f, 0x77, 0x5f, 0x73, 0x74, 0x72, 0x7d, 0x96, 0x01, 0x00, 0x0c, 0x05, 0x11, 0xba, 0x00, 0x35, 0x1d, 0x41, 0x6c, 0x6c, 0x54, 0x79, 0x70, 0x65, 0x73, 0x53, 0x75, 0x62, 0x4d, 0x73, 0x67, 0x5d, 0x6e, 0x00, 0x00, 0x0a, 0x09, 0x03, 0x05, 0x69, 0x64, 0x05, 0x0b, 0x6c, 0x61, 0x62, 0x65, 0x6c, 0x07, 0x09, 0x66, 0x6c, 0x61, 0x67, 0x09, 0x0b, 0x73, 0x63, 0x6f, 0x72, 0x65, 0x17, 0xba, 0x00, 0x35, 0x1d, 0x41, 0x6c, 0x6c, 0x54, 0x79, 0x70, 0x65, 0x73, 0x53, 0x75, 0x62, 0x4d, 0x73, 0x67, 0x5d, 0x6e, 0x00, 0x00, 0x0a, 0x09, 0x03, 0x05, 0x69, 0x64, 0x05, 0x0b, 0x6c, 0x61, 0x62, 0x65, 0x6c, 0x07, 0x09, 0x66, 0x6c, 0x61, 0x67, 0x09, 0x0b, 0x73, 0x63, 0x6f, 0x72, 0x65}
@@ -667,10 +740,11 @@ func (x *TestAllTypes) TryMarshalOmniBufSelfDescribingAppend(dst []byte) ([]byte
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufSelfDescribingAppend(dst), nil
+	dst = append(dst, _omnibufField0_TestAllTypes...)
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 //go:noinline
@@ -1413,59 +1487,71 @@ func (x *OpaqueTestAllTypes) SetF20OverflowStr(v string) {
 }
 
 func (x *OpaqueTestAllTypes) appendDirtyField(b []byte, fnum uint16) []byte {
+	out, err := x.tryAppendDirtyField(b, fnum)
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func (x *OpaqueTestAllTypes) tryAppendDirtyField(b []byte, fnum uint16) ([]byte, error) {
 	switch fnum {
 	case 1:
 		if x.f_f1_uint32 == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x21)
-		return wire.AppendVarint(b, uint64(x.f_f1_uint32))
+		return wire.AppendVarint(b, uint64(x.f_f1_uint32)), nil
 	case 2:
 		if x.f_f2_uint64 == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x41)
-		return wire.AppendVarint(b, x.f_f2_uint64)
+		return wire.AppendVarint(b, x.f_f2_uint64), nil
 	case 3:
 		if x.f_f3_sint32 == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x63)
-		return wire.AppendVarint(b, wire.EncodeZigZag(int64(x.f_f3_sint32)))
+		return wire.AppendVarint(b, wire.EncodeZigZag(int64(x.f_f3_sint32))), nil
 	case 4:
 		if x.f_f4_sint64 == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x83)
-		return wire.AppendVarint(b, wire.EncodeZigZag(x.f_f4_sint64))
+		return wire.AppendVarint(b, wire.EncodeZigZag(x.f_f4_sint64)), nil
 	case 5:
 		if !x.f_f5_bool {
-			return b
+			return b, nil
 		}
-		return wire.AppendVarint(b, 83)
+		return wire.AppendVarint(b, 83), nil
 	case 6:
 		if len(x.f_f6_string) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xd5)
 		b = wire.AppendVarint(b, uint64(len(x.f_f6_string)))
-		return append(b, x.f_f6_string...)
+		return append(b, x.f_f6_string...), nil
 	case 7:
 		if len(x.f_f7_bytes) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xf7)
 		b = wire.AppendVarint(b, uint64(len(x.f_f7_bytes)))
-		return append(b, x.f_f7_bytes...)
+		return append(b, x.f_f7_bytes...), nil
 	case 8:
 		if x.f_f8_sub_msg == nil {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x32, 0x02)
 		lenPos := len(b)
 		b = append(b, 0, 0)
 		if x.f_f8_sub_msg != nil {
-			b = x.f_f8_sub_msg.MarshalOmniBufAppend(b)
+			var err error
+			b, err = x.f_f8_sub_msg.marshalOmniBufAppendDepth(b, 1)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if d := len(b) - lenPos; d == 2 {
 			b[lenPos] = 0x01
@@ -1475,22 +1561,22 @@ func (x *OpaqueTestAllTypes) appendDirtyField(b []byte, fnum uint16) []byte {
 		} else {
 			b = wire.BackpatchContainerLen(b, lenPos)
 		}
-		return b
+		return b, nil
 	case 9:
 		if len(x.f_f9_string_arr) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x76, 0x02)
-		return wire.EncodeStringArr(b, x.f_f9_string_arr)
+		return wire.EncodeStringArr(b, x.f_f9_string_arr), nil
 	case 10:
 		if len(x.f_f10_uint32_arr) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xb6, 0x02)
-		return wire.EncodeUintArr(b, x.f_f10_uint32_arr)
+		return wire.EncodeUintArr(b, x.f_f10_uint32_arr), nil
 	case 11:
 		if len(x.f_f11_sub_msg_arr) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xf6, 0x02)
 		lenPos := len(b)
@@ -1500,7 +1586,11 @@ func (x *OpaqueTestAllTypes) appendDirtyField(b []byte, fnum uint16) []byte {
 			eLenPos := len(b)
 			b = append(b, 0, 0)
 			if elem != nil {
-				b = elem.MarshalOmniBufAppend(b)
+				var err error
+				b, err = elem.marshalOmniBufAppendDepth(b, 2)
+				if err != nil {
+					return nil, err
+				}
 			}
 			if d := len(b) - eLenPos; d == 2 {
 				b[eLenPos] = 0x01
@@ -1511,50 +1601,50 @@ func (x *OpaqueTestAllTypes) appendDirtyField(b []byte, fnum uint16) []byte {
 				b = wire.BackpatchContainerLen(b, eLenPos)
 			}
 		}
-		return wire.BackpatchContainerLen(b, lenPos)
+		return wire.BackpatchContainerLen(b, lenPos), nil
 	case 12:
 		if len(x.f_f12_map_str_uint) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x3a, 0x03)
-		return wire.EncodeMapStringUint(b, x.f_f12_map_str_uint, true)
+		return wire.EncodeMapStringUint(b, x.f_f12_map_str_uint, true), nil
 	case 13:
 		if math.Float32bits(x.f_f13_float32) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x62, 0x03)
 		v := math.Float32bits(x.f_f13_float32)
-		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
+		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24)), nil
 	case 14:
 		if math.Float64bits(x.f_f14_float64) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xa6, 0x03)
 		v := math.Float64bits(x.f_f14_float64)
-		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))
+		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56)), nil
 	case 15:
 		if x.f_f15_fixed32 == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xd2, 0x03)
 		v := uint32(x.f_f15_fixed32)
-		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
+		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24)), nil
 	case 16:
 		if x.f_f16_fixed64 == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x16, 0x04)
 		v := uint64(x.f_f16_fixed64)
-		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))
+		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56)), nil
 	case 20:
 		if len(x.f_f20_overflow_str) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x2a, 0x05)
 		b = wire.AppendVarint(b, uint64(len(x.f_f20_overflow_str)))
-		return append(b, x.f_f20_overflow_str...)
+		return append(b, x.f_f20_overflow_str...), nil
 	}
-	return b
+	return b, nil
 }
 
 func (x *OpaqueTestAllTypes) validateDirtyUTF8() error {
@@ -1562,7 +1652,7 @@ func (x *OpaqueTestAllTypes) validateDirtyUTF8() error {
 		return fmt.Errorf("omnibuf: field f6_string: string contains invalid UTF-8")
 	}
 	if (x.dirty&(uint64(1)<<8)) != 0 && x.f_f8_sub_msg != nil {
-		if err := x.f_f8_sub_msg.ValidateOmniBufUTF8(); err != nil {
+		if err := x.f_f8_sub_msg.validateOmniBufUTF8Depth(1); err != nil {
 			return err
 		}
 	}
@@ -1576,7 +1666,7 @@ func (x *OpaqueTestAllTypes) validateDirtyUTF8() error {
 	if (x.dirty & (uint64(1) << 11)) != 0 {
 		for _, elem := range x.f_f11_sub_msg_arr {
 			if elem != nil {
-				if err := elem.ValidateOmniBufUTF8(); err != nil {
+				if err := elem.validateOmniBufUTF8Depth(2); err != nil {
 					return err
 				}
 			}
@@ -1614,7 +1704,7 @@ func (x *OpaqueTestAllTypes) TryMarshalAppend(dst []byte) ([]byte, error) {
 	if err := x.validateDirtyUTF8(); err != nil {
 		return nil, err
 	}
-	return wire.TrySpliceFields(dst, x.raw, x.dirty, 20, x.appendDirtyField)
+	return wire.TrySpliceFieldsErr(dst, x.raw, x.dirty, 20, x.tryAppendDirtyField)
 }
 
 // Marshal re-serializes OpaqueTestAllTypes into a newly allocated packet, returning an error if x.raw is corrupt.

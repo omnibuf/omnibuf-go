@@ -3,10 +3,12 @@ package omnibufconnect
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"github.com/omnibuf/omnibuf-go"
 	"github.com/omnibuf/omnibuf-go/omnibufproto"
 )
 
@@ -127,13 +129,20 @@ func marshalWrite(dst io.Writer, opts omnibufproto.MarshalOptions, msg any) erro
 
 // UnmarshalRead reads a bounded OmniBuf message from src and decodes it into msg.
 func (c *Codec) UnmarshalRead(_ context.Context, src io.Reader, msg any) error {
-	raw, err := io.ReadAll(src)
-	if err != nil {
-		return err
-	}
 	opts := omnibufproto.UnmarshalOptions{}
 	if c != nil {
 		opts = c.UnmarshalOptions
+	}
+	reader := src
+	if opts.MaxBytes > 0 {
+		reader = io.LimitReader(src, int64(opts.MaxBytes)+1)
+	}
+	raw, err := io.ReadAll(reader)
+	if err != nil {
+		return err
+	}
+	if opts.MaxBytes > 0 && len(raw) > opts.MaxBytes {
+		return fmt.Errorf("%w: packet length exceeds MaxBytes (%d)", omnibuf.ErrMessageTooLarge, opts.MaxBytes)
 	}
 	return opts.Unmarshal(raw, msg)
 }

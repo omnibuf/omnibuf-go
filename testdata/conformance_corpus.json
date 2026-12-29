@@ -5376,6 +5376,175 @@
           ""
         ]
       }
+    },
+    {
+      "name": "audit_s_middle_non_ascii_strings_9_to_64",
+      "category": "S_SecurityAudit",
+      "spec_section": "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)",
+      "description": "Strings of lengths 9, 12, 15, 16, 20, 32, and 64 with ASCII prefix/suffix and non-ASCII UTF-8 in middle positions [4..len-5]",
+      "schema": "TestAllTypes",
+      "wire_hex": "2101410163018301a5d51561626364c3a97778797af70132025a002113551f61626364e4b8ad7778797a31323334678323760276020a0d1561626364c3a97778797a1b61626364c3a93132337778797a2161626364c3a93132333435367778797a2161626364f09f9a80313233347778797a3b6162636431323334c3a93536373839303132333435363738397778797a83616263643132333435363738393031323334353637383930313233343536c3a938393031323334353637383930313233343536373839303132333435367778797ab6020a000001f602ca000c0546002103551561626364c3a97778797a6583016e00210555296162636431323334f09f9a80353637387778797a6583013a038e000a00051561626364c3a97778797a132561626364e4b8ad313233343536377778797a21620300000000a6030000000000000000d20300000000160400000000000000002a053d6162636431323334353637383930c3a9313233343536373839307778797a",
+      "wire_byte_len": 374,
+      "present_fields": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        20
+      ],
+      "expected_blind": {
+        "field_1": 0,
+        "field_10": [],
+        "field_11": [
+          {
+            "field_1": 1,
+            "field_2": "abcdéwxyz",
+            "field_3": false,
+            "field_4": 0
+          },
+          {
+            "field_1": 2,
+            "field_2": "abcd1234🚀5678wxyz",
+            "field_3": false,
+            "field_4": 0
+          }
+        ],
+        "field_12": {
+          "abcdéwxyz": 9,
+          "abcd中1234567wxyz": 16
+        },
+        "field_13": 0,
+        "field_14": 0,
+        "field_15": 0,
+        "field_16": 0,
+        "field_2": 0,
+        "field_20": "abcd1234567890é1234567890wxyz",
+        "field_3": 0,
+        "field_4": 0,
+        "field_5": false,
+        "field_6": "abcdéwxyz",
+        "field_7": "",
+        "field_8": {
+          "field_1": 9,
+          "field_2": "abcd中wxyz1234",
+          "field_3": true,
+          "field_4": -9
+        },
+        "field_9": [
+          "abcdéwxyz",
+          "abcdé123wxyz",
+          "abcdé123456wxyz",
+          "abcd🚀1234wxyz",
+          "abcd1234é567890123456789wxyz",
+          "abcd12345678901234567890123456é89012345678901234567890123456wxyz"
+        ]
+      }
+    },
+    {
+      "name": "audit_s_split_repeated_array_segments",
+      "category": "S_SecurityAudit",
+      "spec_section": "§2 (#sec-2), §6.4 (#sec-6-4), §6.5 (#sec-6-5)",
+      "description": "5 concatenated single-element WireArray segments across string, uint32, and submessage fields plus 4-segment submessage merge",
+      "schema": "TestAllTypes",
+      "wire_hex": "2103760216000a03057330b6020e000003c93202052115f602130c030d210355056e30760216000a03057331b602120000032203320211550d6d6572676564f602130c030d210555056e31760216000a03057332b60212000003b20432020367f602130c030d210755056e32760216000a03057333b60212000003420632020583a7f602130c030d210955056e33760216000a03057334b60212000003d207f602130c030d210b55056e34",
+      "wire_byte_len": 171,
+      "present_fields": [
+        1,
+        9,
+        10,
+        8,
+        11,
+        9,
+        10,
+        8,
+        11,
+        9,
+        10,
+        8,
+        11,
+        9,
+        10,
+        8,
+        11,
+        9,
+        10,
+        11
+      ],
+      "expected_blind": {
+        "field_1": 1,
+        "field_10": [
+          100,
+          200,
+          300,
+          400,
+          500
+        ],
+        "field_11": [
+          {
+            "field_1": 1,
+            "field_2": "n0"
+          },
+          {
+            "field_1": 2,
+            "field_2": "n1"
+          },
+          {
+            "field_1": 3,
+            "field_2": "n2"
+          },
+          {
+            "field_1": 4,
+            "field_2": "n3"
+          },
+          {
+            "field_1": 5,
+            "field_2": "n4"
+          }
+        ],
+        "field_8": {
+          "field_1": 10,
+          "field_2": "merged",
+          "field_3": true,
+          "field_4": -42
+        },
+        "field_9": [
+          "s0",
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      }
+    },
+    {
+      "name": "audit_s_map_u64_duplicate_keys_above_53bit",
+      "category": "S_SecurityAudit",
+      "spec_section": "§2 (#sec-2), §6.1 (#sec-6-1), §6.6 (#sec-6-6)",
+      "description": "WireMap\u003cuint64, string\u003e with duplicate keys above 2^53-1 verifying value-based last-write-wins deduplication",
+      "schema": "ManualU64DupMapKeys",
+      "wire_hex": "3d5b000a070001000000000020000b666972737400ffffffffffffffff076d6178000100000000002000096c617374",
+      "wire_byte_len": 47,
+      "present_fields": [
+        1
+      ],
+      "expected_blind": {
+        "field_1": {
+          "18446744073709551615": "max",
+          "9007199254740993": "last"
+        }
+      }
     }
   ],
   "invalid_cases": [
@@ -6301,6 +6470,90 @@
       "spec_section": "§3.3 (#sec-3-3), §8.2 (#sec-8-2), §10 (#sec-10)",
       "description": "Overlong 2-byte Field #0 tag (0x02,0x00) with wrong wire type WireUint before valid Field #1",
       "wire_hex": "0200012155"
+    },
+    {
+      "name": "invalid_signed_neg10_bytes_length_loop_guard",
+      "category": "LengthOutOfBounds",
+      "spec_section": "§3.1 (#sec-3-1), §6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "10-byte packet with Field #7 WireBytes 9-byte length 0xFFFFFFFFFFFFFFF6 (-10 signed int64, guards against pos += len infinite loop)",
+      "wire_hex": "f700f6ffffffffffffff"
+    },
+    {
+      "name": "invalid_signed_neg10_submsg_length_loop_guard",
+      "category": "LengthOutOfBounds",
+      "spec_section": "§3.1 (#sec-3-1), §6.4 (#sec-6-4), §10 (#sec-10)",
+      "description": "10-byte packet with Field #8 WireSubMsg 9-byte length 0xFFFFFFFFFFFFFFF6 (-10 signed int64, guards Opaque submsg scanners)",
+      "wire_hex": "320200f6ffffffffffffff"
+    },
+    {
+      "name": "invalid_signed_neg1_array_count_wrap",
+      "category": "CorruptWireArray",
+      "spec_section": "§3.1 (#sec-3-1), §6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "Field #10 WireArray(WireUint) with 9-byte count MaxUint64 (-1 signed int64)",
+      "wire_hex": "b602150000ffffffffffffffff"
+    },
+    {
+      "name": "invalid_signed_neg1_map_count_wrap",
+      "category": "CorruptWireMap",
+      "spec_section": "§3.1 (#sec-3-1), §6.6 (#sec-6-6), §10 (#sec-10)",
+      "description": "Field #12 WireMap(WireString, WireUint) with 9-byte count MaxUint64 (-1 signed int64)",
+      "wire_hex": "3a03170a0000ffffffffffffffff"
+    },
+    {
+      "name": "invalid_canonical_array_oom_amplification_7b",
+      "category": "CorruptWireArray",
+      "spec_section": "§6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "Canonical ascending TestAllTypes with F1Uint32=1 and 7-byte F9StringArr claiming count=4,000,000 with 0 element bytes",
+      "wire_hex": "210376020b0a0448e801"
+    },
+    {
+      "name": "invalid_canonical_submsg_array_oom_amplification",
+      "category": "CorruptWireArray",
+      "spec_section": "§6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "Canonical ascending TestAllTypes with F11SubMsgArr claiming count=4,000,000 with 0 element bytes",
+      "wire_hex": "2103f6020b0c0448e801"
+    },
+    {
+      "name": "invalid_unknown_wire_string_array_bad_utf8",
+      "category": "InvalidUTF8",
+      "spec_section": "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §7 (#sec-7), §10 (#sec-10)",
+      "description": "Unknown field #99 WireArray(WireString) containing invalid UTF-8 [0xFF, 0xFE]",
+      "wire_hex": "f6180b0a0305fffe"
+    },
+    {
+      "name": "invalid_unknown_wire_submsg_bad_utf8",
+      "category": "InvalidUTF8",
+      "spec_section": "§6.4 (#sec-6-4), §7 (#sec-7), §10 (#sec-10)",
+      "description": "Unknown field #99 WireSubMsg containing inner WireString with UTF-16 surrogate [0xED, 0xA0, 0x80]",
+      "wire_hex": "f2180b3507eda080"
+    },
+    {
+      "name": "invalid_mismatched_known_field_wire_string_bad_utf8",
+      "category": "InvalidUTF8",
+      "spec_section": "§2 (#sec-2), §6.4 (#sec-6-4), §7 (#sec-7), §10 (#sec-10)",
+      "description": "Known field #1 (F1Uint32) encoded with mismatched WireString containing invalid UTF-8 [0xFF]",
+      "wire_hex": "3503ff"
+    },
+    {
+      "name": "invalid_inner_field0_overflows_submsg_boundary",
+      "category": "CorruptField0",
+      "spec_section": "§6.4 (#sec-6-4), §8.2 (#sec-8-2), §10 (#sec-10)",
+      "description": "F8SubMsg (4B) containing inner Field #0 claiming 10 bytes extending past submessage end into outer packet bytes",
+      "wire_hex": "32020919152101215541c7d50d616263646566"
+    },
+    {
+      "name": "invalid_field0_children_map_wrong_value_type",
+      "category": "CorruptField0",
+      "spec_section": "§6.6 (#sec-6-6), §8.1 (#sec-8-1), §8.2 (#sec-8-2), §10 (#sec-10)",
+      "description": "Field #0 SchemaMeta Field #3 (children) WireMap with wrong value type WireUint instead of WireSubMsg",
+      "wire_hex": "190f7d0b00000311032103"
+    },
+    {
+      "name": "invalid_depth_32_submsg_with_scalar_array",
+      "category": "MaliciousDepthBomb",
+      "spec_section": "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "32 nested WireSubMsg containers wrapping a scalar WireArray(WireUint) at depth 33 (exceeds MaxNestingDepth=32)",
+      "wire_hex": "3202c73202c13202bb3202b53202af3202a93202a332029d32029732029132028b32028532027f32027932027332026d32026732026132025b32025532024f32024932024332023d32023732023132022b32022532021f32021932021332020db60207000303"
     }
   ]
 }

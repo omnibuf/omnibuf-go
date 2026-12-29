@@ -2048,7 +2048,7 @@ func (sc *structCodec) decodeStruct(data []byte, base unsafe.Pointer, zeroCopy b
 		// an unknown field (as in Protobuf): its payload is validated and
 		// skipped. All decoder tiers share this rule.
 		if fc == nil || (!isBoolField(fc) && fc.wireType != wt) || (isBoolField(fc) && wt != wire.WireBoolFalse && wt != wire.WireBoolTrue) {
-			nextPos, err := skipValueWithMaxDepthChecked(data, pos, wt, depth, maxDepth, false)
+			nextPos, err := skipValueWithMaxDepthChecked(data, pos, wt, depth, maxDepth, true)
 			if err != nil {
 				return err
 			}

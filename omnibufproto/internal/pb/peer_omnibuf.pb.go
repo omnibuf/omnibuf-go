@@ -92,10 +92,24 @@ func (x *Location) MarshalOmniBufAppend(dst []byte) []byte {
 	return dst[:pos]
 }
 
+func (x *Location) marshalOmniBufAppendDepth(dst []byte, depth int) ([]byte, error) {
+	if depth > omnibuf.MaxNestingDepth {
+		return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
+	}
+	return x.MarshalOmniBufAppend(dst), nil
+}
+
 // ValidateOmniBufUTF8 verifies that all string fields in Location contain valid UTF-8.
 func (x *Location) ValidateOmniBufUTF8() error {
+	return x.validateOmniBufUTF8Depth(0)
+}
+
+func (x *Location) validateOmniBufUTF8Depth(depth int) error {
 	if x == nil {
 		return nil
+	}
+	if depth > omnibuf.MaxNestingDepth {
+		return fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
 	}
 	if !wire.ValidUTF8String(x.Region) {
 		return fmt.Errorf("omnibuf: field region: string contains invalid UTF-8")
@@ -114,10 +128,10 @@ func (x *Location) TryMarshalOmniBufAppend(dst []byte) ([]byte, error) {
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufAppend(dst), nil
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 var _omnibufField0_Location = []byte{0x19, 0x16, 0x01, 0x35, 0x11, 0x4c, 0x6f, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x5d, 0xe2, 0x00, 0x00, 0x0a, 0x0d, 0x03, 0x0d, 0x72, 0x65, 0x67, 0x69, 0x6f, 0x6e, 0x05, 0x15, 0x64, 0x61, 0x74, 0x61, 0x63, 0x65, 0x6e, 0x74, 0x65, 0x72, 0x07, 0x09, 0x63, 0x69, 0x74, 0x79, 0x09, 0x09, 0x72, 0x61, 0x63, 0x6b, 0x0b, 0x11, 0x6c, 0x61, 0x74, 0x69, 0x74, 0x75, 0x64, 0x65, 0x0d, 0x13, 0x6c, 0x6f, 0x6e, 0x67, 0x69, 0x74, 0x75, 0x64, 0x65}
@@ -133,10 +147,11 @@ func (x *Location) TryMarshalOmniBufSelfDescribingAppend(dst []byte) ([]byte, er
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufSelfDescribingAppend(dst), nil
+	dst = append(dst, _omnibufField0_Location...)
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 //go:noinline
@@ -471,50 +486,58 @@ func (x OpaqueLocation) GetLongitude() float32 {
 func (x *OpaqueLocation) SetLongitude(v float32) { x.f_longitude = v; x.dirty |= (uint64(1) << 6) }
 
 func (x *OpaqueLocation) appendDirtyField(b []byte, fnum uint16) []byte {
+	out, err := x.tryAppendDirtyField(b, fnum)
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func (x *OpaqueLocation) tryAppendDirtyField(b []byte, fnum uint16) ([]byte, error) {
 	switch fnum {
 	case 1:
 		if len(x.f_region) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x35)
 		b = wire.AppendVarint(b, uint64(len(x.f_region)))
-		return append(b, x.f_region...)
+		return append(b, x.f_region...), nil
 	case 2:
 		if len(x.f_datacenter) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x55)
 		b = wire.AppendVarint(b, uint64(len(x.f_datacenter)))
-		return append(b, x.f_datacenter...)
+		return append(b, x.f_datacenter...), nil
 	case 3:
 		if len(x.f_city) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x75)
 		b = wire.AppendVarint(b, uint64(len(x.f_city)))
-		return append(b, x.f_city...)
+		return append(b, x.f_city...), nil
 	case 4:
 		if x.f_rack == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x81)
-		return wire.AppendVarint(b, uint64(x.f_rack))
+		return wire.AppendVarint(b, uint64(x.f_rack)), nil
 	case 5:
 		if math.Float32bits(x.f_latitude) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xb1)
 		v := math.Float32bits(x.f_latitude)
-		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
+		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24)), nil
 	case 6:
 		if math.Float32bits(x.f_longitude) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xd1)
 		v := math.Float32bits(x.f_longitude)
-		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
+		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24)), nil
 	}
-	return b
+	return b, nil
 }
 
 func (x *OpaqueLocation) validateDirtyUTF8() error {
@@ -549,7 +572,7 @@ func (x *OpaqueLocation) TryMarshalAppend(dst []byte) ([]byte, error) {
 	if err := x.validateDirtyUTF8(); err != nil {
 		return nil, err
 	}
-	return wire.TrySpliceFields(dst, x.raw, x.dirty, 6, x.appendDirtyField)
+	return wire.TrySpliceFieldsErr(dst, x.raw, x.dirty, 6, x.tryAppendDirtyField)
 }
 
 // Marshal re-serializes OpaqueLocation into a newly allocated packet, returning an error if x.raw is corrupt.
@@ -617,10 +640,24 @@ func (x *Neighbor) MarshalOmniBufAppend(dst []byte) []byte {
 	return dst[:pos]
 }
 
+func (x *Neighbor) marshalOmniBufAppendDepth(dst []byte, depth int) ([]byte, error) {
+	if depth > omnibuf.MaxNestingDepth {
+		return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
+	}
+	return x.MarshalOmniBufAppend(dst), nil
+}
+
 // ValidateOmniBufUTF8 verifies that all string fields in Neighbor contain valid UTF-8.
 func (x *Neighbor) ValidateOmniBufUTF8() error {
+	return x.validateOmniBufUTF8Depth(0)
+}
+
+func (x *Neighbor) validateOmniBufUTF8Depth(depth int) error {
 	if x == nil {
 		return nil
+	}
+	if depth > omnibuf.MaxNestingDepth {
+		return fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
 	}
 	if !wire.ValidUTF8String(x.Router) {
 		return fmt.Errorf("omnibuf: field router: string contains invalid UTF-8")
@@ -633,10 +670,10 @@ func (x *Neighbor) TryMarshalOmniBufAppend(dst []byte) ([]byte, error) {
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufAppend(dst), nil
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 var _omnibufField0_Neighbor = []byte{0x19, 0xee, 0x00, 0x35, 0x11, 0x4e, 0x65, 0x69, 0x67, 0x68, 0x62, 0x6f, 0x72, 0x5d, 0xba, 0x00, 0x00, 0x0a, 0x09, 0x03, 0x11, 0x70, 0x65, 0x65, 0x72, 0x5f, 0x61, 0x73, 0x6e, 0x05, 0x0d, 0x72, 0x6f, 0x75, 0x74, 0x65, 0x72, 0x07, 0x15, 0x6c, 0x61, 0x74, 0x65, 0x6e, 0x63, 0x79, 0x5f, 0x75, 0x73, 0x09, 0x17, 0x65, 0x73, 0x74, 0x61, 0x62, 0x6c, 0x69, 0x73, 0x68, 0x65, 0x64}
@@ -652,10 +689,11 @@ func (x *Neighbor) TryMarshalOmniBufSelfDescribingAppend(dst []byte) ([]byte, er
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufSelfDescribingAppend(dst), nil
+	dst = append(dst, _omnibufField0_Neighbor...)
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 //go:noinline
@@ -886,33 +924,41 @@ func (x OpaqueNeighbor) GetEstablished() bool {
 func (x *OpaqueNeighbor) SetEstablished(v bool) { x.f_established = v; x.dirty |= (uint64(1) << 4) }
 
 func (x *OpaqueNeighbor) appendDirtyField(b []byte, fnum uint16) []byte {
+	out, err := x.tryAppendDirtyField(b, fnum)
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func (x *OpaqueNeighbor) tryAppendDirtyField(b []byte, fnum uint16) ([]byte, error) {
 	switch fnum {
 	case 1:
 		if x.f_peer_asn == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x21)
-		return wire.AppendVarint(b, uint64(x.f_peer_asn))
+		return wire.AppendVarint(b, uint64(x.f_peer_asn)), nil
 	case 2:
 		if len(x.f_router) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x55)
 		b = wire.AppendVarint(b, uint64(len(x.f_router)))
-		return append(b, x.f_router...)
+		return append(b, x.f_router...), nil
 	case 3:
 		if x.f_latency_us == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x61)
-		return wire.AppendVarint(b, uint64(x.f_latency_us))
+		return wire.AppendVarint(b, uint64(x.f_latency_us)), nil
 	case 4:
 		if !x.f_established {
-			return b
+			return b, nil
 		}
-		return wire.AppendVarint(b, 67)
+		return wire.AppendVarint(b, 67), nil
 	}
-	return b
+	return b, nil
 }
 
 func (x *OpaqueNeighbor) validateDirtyUTF8() error {
@@ -941,7 +987,7 @@ func (x *OpaqueNeighbor) TryMarshalAppend(dst []byte) ([]byte, error) {
 	if err := x.validateDirtyUTF8(); err != nil {
 		return nil, err
 	}
-	return wire.TrySpliceFields(dst, x.raw, x.dirty, 4, x.appendDirtyField)
+	return wire.TrySpliceFieldsErr(dst, x.raw, x.dirty, 4, x.tryAppendDirtyField)
 }
 
 // Marshal re-serializes OpaqueNeighbor into a newly allocated packet, returning an error if x.raw is corrupt.
@@ -969,6 +1015,17 @@ func (x *PeerUpdate) MinWireSizeOmniBuf(depth int) int {
 
 // MarshalOmniBufAppend encodes PeerUpdate in a single forward pass using generated field tags.
 func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
+	out, err := x.marshalOmniBufAppendDepth(dst, 0)
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func (x *PeerUpdate) marshalOmniBufAppendDepth(dst []byte, depth int) ([]byte, error) {
+	if depth > omnibuf.MaxNestingDepth {
+		return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
+	}
 	if dst == nil {
 		minSize := x.MinWireSizeOmniBuf(0)
 		dst = make([]byte, 0, max(32, minSize+minSize/4+16))
@@ -998,6 +1055,9 @@ func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 		dst = append(dst, byte(b_5), byte(b_5>>8), byte(b_5>>16), byte(b_5>>24), byte(b_5>>32), byte(b_5>>40), byte(b_5>>48), byte(b_5>>56))
 	}
 	if len(x.Tags) > 0 {
+		if depth+1 > omnibuf.MaxNestingDepth {
+			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+1, omnibuf.MaxNestingDepth)
+		}
 		dst = append(dst, 0xfb)
 		arrMin_6 := 2
 		for _, s := range x.Tags {
@@ -1025,6 +1085,9 @@ func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 		}
 	}
 	if len(x.Prefixes) > 0 {
+		if depth+1 > omnibuf.MaxNestingDepth {
+			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+1, omnibuf.MaxNestingDepth)
+		}
 		dst = append(dst, 0x36, 0x02)
 		lenPos_7 := len(dst)
 		dst = append(dst, 0, 0, wire.WireUint)
@@ -1043,11 +1106,19 @@ func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 		lenPos_8 := len(dst)
 		if x.Location.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {
 			dst = append(dst, 0, 0, 0, 0)
-			dst = x.Location.MarshalOmniBufAppend(dst)
+			var err error
+			dst, err = x.Location.marshalOmniBufAppendDepth(dst, depth+1)
+			if err != nil {
+				return nil, err
+			}
 			dst = wire.BackpatchContainerLen4(dst, lenPos_8)
 		} else {
 			dst = append(dst, 0, 0)
-			dst = x.Location.MarshalOmniBufAppend(dst)
+			var err error
+			dst, err = x.Location.marshalOmniBufAppendDepth(dst, depth+1)
+			if err != nil {
+				return nil, err
+			}
 			if d := len(dst) - lenPos_8; d == 2 {
 				dst[lenPos_8] = 0x01
 				dst = dst[:lenPos_8+1]
@@ -1059,6 +1130,9 @@ func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 		}
 	}
 	if len(x.Neighbors) > 0 {
+		if depth+2 > omnibuf.MaxNestingDepth {
+			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+2, omnibuf.MaxNestingDepth)
+		}
 		dst = append(dst, 0xb6, 0x02)
 		arrMin_9 := 2
 		for _, elem := range x.Neighbors {
@@ -1072,12 +1146,20 @@ func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 				eLenPos := len(dst)
 				if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {
 					dst = append(dst, 0, 0, 0, 0)
-					dst = elem.MarshalOmniBufAppend(dst)
+					var err error
+					dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)
+					if err != nil {
+						return nil, err
+					}
 					dst = wire.BackpatchContainerLen4(dst, eLenPos)
 				} else {
 					dst = append(dst, 0, 0)
 					if elem != nil {
-						dst = elem.MarshalOmniBufAppend(dst)
+						var err error
+						dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)
+						if err != nil {
+							return nil, err
+						}
 					}
 					if d := len(dst) - eLenPos; d == 2 {
 						dst[eLenPos] = 0x01
@@ -1097,7 +1179,11 @@ func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 				eLenPos := len(dst)
 				dst = append(dst, 0, 0)
 				if elem != nil {
-					dst = elem.MarshalOmniBufAppend(dst)
+					var err error
+					dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)
+					if err != nil {
+						return nil, err
+					}
 				}
 				if d := len(dst) - eLenPos; d == 2 {
 					dst[eLenPos] = 0x01
@@ -1119,13 +1205,20 @@ func (x *PeerUpdate) MarshalOmniBufAppend(dst []byte) []byte {
 		dst = append(dst, 0xc2, 0x02)
 		dst = wire.AppendVarint(dst, x.Sequence)
 	}
-	return dst
+	return dst, nil
 }
 
 // ValidateOmniBufUTF8 verifies that all string fields in PeerUpdate contain valid UTF-8.
 func (x *PeerUpdate) ValidateOmniBufUTF8() error {
+	return x.validateOmniBufUTF8Depth(0)
+}
+
+func (x *PeerUpdate) validateOmniBufUTF8Depth(depth int) error {
 	if x == nil {
 		return nil
+	}
+	if depth > omnibuf.MaxNestingDepth {
+		return fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)
 	}
 	if !wire.ValidUTF8String(x.RouterId) {
 		return fmt.Errorf("omnibuf: field router_id: string contains invalid UTF-8")
@@ -1136,13 +1229,13 @@ func (x *PeerUpdate) ValidateOmniBufUTF8() error {
 		}
 	}
 	if x.Location != nil {
-		if err := x.Location.ValidateOmniBufUTF8(); err != nil {
+		if err := x.Location.validateOmniBufUTF8Depth(depth + 1); err != nil {
 			return err
 		}
 	}
 	for _, elem := range x.Neighbors {
 		if elem != nil {
-			if err := elem.ValidateOmniBufUTF8(); err != nil {
+			if err := elem.validateOmniBufUTF8Depth(depth + 2); err != nil {
 				return err
 			}
 		}
@@ -1155,10 +1248,10 @@ func (x *PeerUpdate) TryMarshalOmniBufAppend(dst []byte) ([]byte, error) {
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufAppend(dst), nil
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 var _omnibufField0_PeerUpdate = []byte{0x19, 0x16, 0x04, 0x35, 0x15, 0x50, 0x65, 0x65, 0x72, 0x55, 0x70, 0x64, 0x61, 0x74, 0x65, 0x5d, 0xaa, 0x01, 0x00, 0x0a, 0x17, 0x03, 0x07, 0x61, 0x73, 0x6e, 0x05, 0x13, 0x72, 0x6f, 0x75, 0x74, 0x65, 0x72, 0x5f, 0x69, 0x64, 0x07, 0x0d, 0x61, 0x63, 0x74, 0x69, 0x76, 0x65, 0x09, 0x15, 0x75, 0x70, 0x74, 0x69, 0x6d, 0x65, 0x5f, 0x73, 0x65, 0x63, 0x0b, 0x11, 0x72, 0x73, 0x73, 0x69, 0x5f, 0x64, 0x62, 0x6d, 0x0d, 0x11, 0x63, 0x70, 0x75, 0x5f, 0x6c, 0x6f, 0x61, 0x64, 0x0f, 0x09, 0x74, 0x61, 0x67, 0x73, 0x11, 0x11, 0x70, 0x72, 0x65, 0x66, 0x69, 0x78, 0x65, 0x73, 0x13, 0x11, 0x6c, 0x6f, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x15, 0x13, 0x6e, 0x65, 0x69, 0x67, 0x68, 0x62, 0x6f, 0x72, 0x73, 0x17, 0x11, 0x73, 0x65, 0x71, 0x75, 0x65, 0x6e, 0x63, 0x65, 0x7d, 0x26, 0x02, 0x00, 0x0c, 0x05, 0x13, 0x16, 0x01, 0x35, 0x11, 0x4c, 0x6f, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x5d, 0xe2, 0x00, 0x00, 0x0a, 0x0d, 0x03, 0x0d, 0x72, 0x65, 0x67, 0x69, 0x6f, 0x6e, 0x05, 0x15, 0x64, 0x61, 0x74, 0x61, 0x63, 0x65, 0x6e, 0x74, 0x65, 0x72, 0x07, 0x09, 0x63, 0x69, 0x74, 0x79, 0x09, 0x09, 0x72, 0x61, 0x63, 0x6b, 0x0b, 0x11, 0x6c, 0x61, 0x74, 0x69, 0x74, 0x75, 0x64, 0x65, 0x0d, 0x13, 0x6c, 0x6f, 0x6e, 0x67, 0x69, 0x74, 0x75, 0x64, 0x65, 0x15, 0xee, 0x00, 0x35, 0x11, 0x4e, 0x65, 0x69, 0x67, 0x68, 0x62, 0x6f, 0x72, 0x5d, 0xba, 0x00, 0x00, 0x0a, 0x09, 0x03, 0x11, 0x70, 0x65, 0x65, 0x72, 0x5f, 0x61, 0x73, 0x6e, 0x05, 0x0d, 0x72, 0x6f, 0x75, 0x74, 0x65, 0x72, 0x07, 0x15, 0x6c, 0x61, 0x74, 0x65, 0x6e, 0x63, 0x79, 0x5f, 0x75, 0x73, 0x09, 0x17, 0x65, 0x73, 0x74, 0x61, 0x62, 0x6c, 0x69, 0x73, 0x68, 0x65, 0x64}
@@ -1174,10 +1267,11 @@ func (x *PeerUpdate) TryMarshalOmniBufSelfDescribingAppend(dst []byte) ([]byte, 
 	if x == nil {
 		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")
 	}
-	if err := x.ValidateOmniBufUTF8(); err != nil {
+	if err := x.validateOmniBufUTF8Depth(0); err != nil {
 		return nil, err
 	}
-	return x.MarshalOmniBufSelfDescribingAppend(dst), nil
+	dst = append(dst, _omnibufField0_PeerUpdate...)
+	return x.marshalOmniBufAppendDepth(dst, 0)
 }
 
 //go:noinline
@@ -1463,7 +1557,6 @@ commit:
 		} else if remBytes := bLen - p; count >= 2 && remBytes > 0 && remBytes <= 256 {
 			sb := make([]byte, remBytes)
 			strOff := 0
-			all := unsafe.String(&sb[0], remBytes)
 			for i := 0; i < count; i++ {
 				if p >= bLen {
 					if reused {
@@ -1497,7 +1590,7 @@ commit:
 				}
 				if l > 0 {
 					nextOff := wire.CopyBytesAt(sb, strOff, body[p:p+l])
-					dst[i] = all[strOff:nextOff]
+					dst[i] = unsafe.String(&sb[strOff], l)
 					strOff = nextOff
 					p += l
 				} else {
@@ -2187,65 +2280,77 @@ func (x OpaquePeerUpdate) GetSequence() uint64 {
 func (x *OpaquePeerUpdate) SetSequence(v uint64) { x.f_sequence = v; x.dirty |= (uint64(1) << 11) }
 
 func (x *OpaquePeerUpdate) appendDirtyField(b []byte, fnum uint16) []byte {
+	out, err := x.tryAppendDirtyField(b, fnum)
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func (x *OpaquePeerUpdate) tryAppendDirtyField(b []byte, fnum uint16) ([]byte, error) {
 	switch fnum {
 	case 1:
 		if x.f_asn == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x21)
-		return wire.AppendVarint(b, uint64(x.f_asn))
+		return wire.AppendVarint(b, uint64(x.f_asn)), nil
 	case 2:
 		if len(x.f_router_id) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x55)
 		b = wire.AppendVarint(b, uint64(len(x.f_router_id)))
-		return append(b, x.f_router_id...)
+		return append(b, x.f_router_id...), nil
 	case 3:
 		if !x.f_active {
-			return b
+			return b, nil
 		}
-		return wire.AppendVarint(b, 51)
+		return wire.AppendVarint(b, 51), nil
 	case 4:
 		if x.f_uptime_sec == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x81)
-		return wire.AppendVarint(b, x.f_uptime_sec)
+		return wire.AppendVarint(b, x.f_uptime_sec), nil
 	case 5:
 		if x.f_rssi_dbm == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xa3)
-		return wire.AppendVarint(b, wire.EncodeZigZag(int64(x.f_rssi_dbm)))
+		return wire.AppendVarint(b, wire.EncodeZigZag(int64(x.f_rssi_dbm))), nil
 	case 6:
 		if math.Float64bits(x.f_cpu_load) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xd3)
 		v := math.Float64bits(x.f_cpu_load)
-		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))
+		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56)), nil
 	case 7:
 		if len(x.f_tags) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xfb)
-		return wire.EncodeStringArr(b, x.f_tags)
+		return wire.EncodeStringArr(b, x.f_tags), nil
 	case 8:
 		if len(x.f_prefixes) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x36, 0x02)
-		return wire.EncodeUintArr(b, x.f_prefixes)
+		return wire.EncodeUintArr(b, x.f_prefixes), nil
 	case 9:
 		if x.f_location == nil {
-			return b
+			return b, nil
 		}
 		b = append(b, 0x72, 0x02)
 		lenPos := len(b)
 		b = append(b, 0, 0)
 		if x.f_location != nil {
-			b = x.f_location.MarshalOmniBufAppend(b)
+			var err error
+			b, err = x.f_location.marshalOmniBufAppendDepth(b, 1)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if d := len(b) - lenPos; d == 2 {
 			b[lenPos] = 0x01
@@ -2255,10 +2360,10 @@ func (x *OpaquePeerUpdate) appendDirtyField(b []byte, fnum uint16) []byte {
 		} else {
 			b = wire.BackpatchContainerLen(b, lenPos)
 		}
-		return b
+		return b, nil
 	case 10:
 		if len(x.f_neighbors) == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xb6, 0x02)
 		lenPos := len(b)
@@ -2268,7 +2373,11 @@ func (x *OpaquePeerUpdate) appendDirtyField(b []byte, fnum uint16) []byte {
 			eLenPos := len(b)
 			b = append(b, 0, 0)
 			if elem != nil {
-				b = elem.MarshalOmniBufAppend(b)
+				var err error
+				b, err = elem.marshalOmniBufAppendDepth(b, 2)
+				if err != nil {
+					return nil, err
+				}
 			}
 			if d := len(b) - eLenPos; d == 2 {
 				b[eLenPos] = 0x01
@@ -2279,15 +2388,15 @@ func (x *OpaquePeerUpdate) appendDirtyField(b []byte, fnum uint16) []byte {
 				b = wire.BackpatchContainerLen(b, eLenPos)
 			}
 		}
-		return wire.BackpatchContainerLen(b, lenPos)
+		return wire.BackpatchContainerLen(b, lenPos), nil
 	case 11:
 		if x.f_sequence == 0 {
-			return b
+			return b, nil
 		}
 		b = append(b, 0xc2, 0x02)
-		return wire.AppendVarint(b, x.f_sequence)
+		return wire.AppendVarint(b, x.f_sequence), nil
 	}
-	return b
+	return b, nil
 }
 
 func (x *OpaquePeerUpdate) validateDirtyUTF8() error {
@@ -2302,14 +2411,14 @@ func (x *OpaquePeerUpdate) validateDirtyUTF8() error {
 		}
 	}
 	if (x.dirty&(uint64(1)<<9)) != 0 && x.f_location != nil {
-		if err := x.f_location.ValidateOmniBufUTF8(); err != nil {
+		if err := x.f_location.validateOmniBufUTF8Depth(1); err != nil {
 			return err
 		}
 	}
 	if (x.dirty & (uint64(1) << 10)) != 0 {
 		for _, elem := range x.f_neighbors {
 			if elem != nil {
-				if err := elem.ValidateOmniBufUTF8(); err != nil {
+				if err := elem.validateOmniBufUTF8Depth(2); err != nil {
 					return err
 				}
 			}
@@ -2337,7 +2446,7 @@ func (x *OpaquePeerUpdate) TryMarshalAppend(dst []byte) ([]byte, error) {
 	if err := x.validateDirtyUTF8(); err != nil {
 		return nil, err
 	}
-	return wire.TrySpliceFields(dst, x.raw, x.dirty, 11, x.appendDirtyField)
+	return wire.TrySpliceFieldsErr(dst, x.raw, x.dirty, 11, x.tryAppendDirtyField)
 }
 
 // Marshal re-serializes OpaquePeerUpdate into a newly allocated packet, returning an error if x.raw is corrupt.

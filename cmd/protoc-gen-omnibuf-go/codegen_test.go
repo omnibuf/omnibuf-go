@@ -943,3 +943,219 @@ func TestCanonicalParentRoundTripAndFallbacks(t *testing.T) {
 		t.Fatalf("canonical fast path test failed:\n%s", out)
 	}
 }
+
+func TestGeneratedDepthLimitsAndCyclicGraphs(t *testing.T) {
+	opt := descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL
+	rep := descriptorpb.FieldDescriptorProto_LABEL_REPEATED
+	fdp := &descriptorpb.FileDescriptorProto{
+		Syntax:  proto.String("proto3"),
+		Name:    proto.String("omnibuf/audit/cyclic_depth.proto"),
+		Package: proto.String("omnibuf.audit"),
+		Options: &descriptorpb.FileOptions{
+			GoPackage: proto.String("github.com/omnibuf/omnibuf-go/omnibufproto/internal/pb;pb"),
+		},
+		MessageType: []*descriptorpb.DescriptorProto{
+			{
+				Name: proto.String("CycleNode"),
+				Field: []*descriptorpb.FieldDescriptorProto{
+					{Name: proto.String("id"), Number: proto.Int32(1), Label: opt.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_UINT32.Enum()},
+					{Name: proto.String("label"), Number: proto.Int32(2), Label: opt.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+					{Name: proto.String("next"), Number: proto.Int32(3), Label: opt.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".omnibuf.audit.CycleNode")},
+					{Name: proto.String("children"), Number: proto.Int32(4), Label: rep.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".omnibuf.audit.CycleNode")},
+					{Name: proto.String("tags"), Number: proto.Int32(5), Label: rep.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+					{Name: proto.String("meta"), Number: proto.Int32(6), Label: rep.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".omnibuf.audit.CycleNode.MetaEntry")},
+				},
+				NestedType: []*descriptorpb.DescriptorProto{
+					{
+						Name:    proto.String("MetaEntry"),
+						Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+						Field: []*descriptorpb.FieldDescriptorProto{
+							{Name: proto.String("key"), Number: proto.Int32(1), Label: opt.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+							{Name: proto.String("value"), Number: proto.Int32(2), Label: opt.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_UINT64.Enum()},
+						},
+					},
+				},
+			},
+			{
+				Name: proto.String("NoStringCycle"),
+				Field: []*descriptorpb.FieldDescriptorProto{
+					{Name: proto.String("id"), Number: proto.Int32(1), Label: opt.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_UINT32.Enum()},
+					{Name: proto.String("next"), Number: proto.Int32(2), Label: opt.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".omnibuf.audit.NoStringCycle")},
+				},
+			},
+		},
+	}
+	req := &pluginpb.CodeGeneratorRequest{
+		FileToGenerate: []string{"omnibuf/audit/cyclic_depth.proto"},
+		ProtoFile:      []*descriptorpb.FileDescriptorProto{fdp},
+	}
+
+	gen, err := protogen.Options{}.New(req)
+	if err != nil {
+		t.Fatalf("protogen.New: %v", err)
+	}
+	generateFile(gen, gen.Files[0])
+	resp := gen.Response()
+	if resp.GetError() != "" {
+		t.Fatalf("generateFile error: %s", resp.GetError())
+	}
+
+	dir := t.TempDir()
+	generated := filepath.Join(dir, "cyclic_depth_omnibuf.pb.go")
+	testFile := filepath.Join(dir, "cyclic_depth_test.go")
+	if err := os.WriteFile(generated, []byte(resp.File[0].GetContent()), 0o600); err != nil {
+		t.Fatalf("write generated file: %v", err)
+	}
+
+	testSource := `package pb
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/omnibuf/omnibuf-go"
+)
+
+type CycleNode struct {
+	Id       uint32            ` + "`omnibuf:\"1\"`" + `
+	Label    string            ` + "`omnibuf:\"2\"`" + `
+	Next     *CycleNode        ` + "`omnibuf:\"3\"`" + `
+	Children []*CycleNode      ` + "`omnibuf:\"4\"`" + `
+	Tags     []string          ` + "`omnibuf:\"5\"`" + `
+	Meta     map[string]uint64 ` + "`omnibuf:\"6\"`" + `
+}
+
+type NoStringCycle struct {
+	Id   uint32         ` + "`omnibuf:\"1\"`" + `
+	Next *NoStringCycle ` + "`omnibuf:\"2\"`" + `
+}
+
+func makeChain(depth int, leaf *CycleNode) *CycleNode {
+	if depth == 0 {
+		return leaf
+	}
+	root := &CycleNode{Id: 1}
+	cur := root
+	for i := 1; i < depth; i++ {
+		next := &CycleNode{Id: uint32(i + 1)}
+		cur.Next = next
+		cur = next
+	}
+	cur.Next = leaf
+	return root
+}
+
+func TestCyclicAndDepthLimits(t *testing.T) {
+	// 1. Cyclic pointer graph with strings returns ErrMaxDepth across all Try/Validate methods.
+	cyc := &CycleNode{Id: 1, Label: "loop"}
+	cyc.Next = cyc
+
+	if err := cyc.ValidateOmniBufUTF8(); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("ValidateOmniBufUTF8(cyclic) = %v, want ErrMaxDepth", err)
+	}
+	if _, err := cyc.TryMarshalOmniBufAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("TryMarshalOmniBufAppend(cyclic) = %v, want ErrMaxDepth", err)
+	}
+	if _, err := cyc.TryMarshalOmniBufSelfDescribingAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("TryMarshalOmniBufSelfDescribingAppend(cyclic) = %v, want ErrMaxDepth", err)
+	}
+
+	// Non-error MarshalOmniBufAppend must panic cleanly instead of fatal stack overflow.
+	panicked := false
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				panicked = true
+			}
+		}()
+		_ = cyc.MarshalOmniBufAppend(nil)
+	}()
+	if !panicked {
+		t.Fatal("MarshalOmniBufAppend(cyclic) did not panic on cycle")
+	}
+
+	// 2. Cyclic pointer graph without strings still hits ErrMaxDepth during marshal.
+	noStr := &NoStringCycle{Id: 1}
+	noStr.Next = noStr
+	if _, err := noStr.TryMarshalOmniBufAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("TryMarshalOmniBufAppend(no-string cyclic) = %v, want ErrMaxDepth", err)
+	}
+
+	// 3. Repeated submessage cycle.
+	repCyc := &CycleNode{Id: 2, Label: "rep"}
+	repCyc.Children = []*CycleNode{repCyc}
+	if err := repCyc.ValidateOmniBufUTF8(); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("ValidateOmniBufUTF8(repeated cyclic) = %v, want ErrMaxDepth", err)
+	}
+	if _, err := repCyc.TryMarshalOmniBufAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("TryMarshalOmniBufAppend(repeated cyclic) = %v, want ErrMaxDepth", err)
+	}
+
+	// 4. Opaque<T>.TryMarshalAppend returns ErrMaxDepth on dirty cyclic singular and repeated submessages.
+	var op OpaqueCycleNode
+	op.SetNext(cyc)
+	if _, err := op.TryMarshalAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("OpaqueCycleNode.TryMarshalAppend(cyclic next) = %v, want ErrMaxDepth", err)
+	}
+	var opRep OpaqueCycleNode
+	opRep.SetChildren([]*CycleNode{repCyc})
+	if _, err := opRep.TryMarshalAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("OpaqueCycleNode.TryMarshalAppend(cyclic children) = %v, want ErrMaxDepth", err)
+	}
+	var opNoStr OpaqueNoStringCycle
+	opNoStr.SetNext(noStr)
+	if _, err := opNoStr.TryMarshalAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("OpaqueNoStringCycle.TryMarshalAppend(cyclic) = %v, want ErrMaxDepth", err)
+	}
+
+	// 5. Exact depth boundaries: 32 succeeds, 33 fails, scalar array/map at depth 32 fails, repeated submsg at depth 31 fails.
+	ok32 := makeChain(32, &CycleNode{Id: 99, Label: "leaf"})
+	raw32, err := ok32.TryMarshalOmniBufAppend(nil)
+	if err != nil {
+		t.Fatalf("depth 32 scalar leaf failed: %v", err)
+	}
+	var dec32 CycleNode
+	if err := dec32.UnmarshalOmniBuf(raw32, false); err != nil {
+		t.Fatalf("unmarshal depth 32 failed: %v", err)
+	}
+
+	bad33 := makeChain(33, &CycleNode{Id: 99, Label: "too-deep"})
+	if _, err := bad33.TryMarshalOmniBufAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("depth 33 singular submsg = %v, want ErrMaxDepth", err)
+	}
+
+	badArr32 := makeChain(32, &CycleNode{Tags: []string{"x"}})
+	if _, err := badArr32.TryMarshalOmniBufAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("depth 32 scalar array = %v, want ErrMaxDepth", err)
+	}
+
+	badMap32 := makeChain(32, &CycleNode{Meta: map[string]uint64{"k": 1}})
+	if _, err := badMap32.TryMarshalOmniBufAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("depth 32 map = %v, want ErrMaxDepth", err)
+	}
+
+	badRepSub31 := makeChain(31, &CycleNode{Children: []*CycleNode{{Id: 1}}})
+	if _, err := badRepSub31.TryMarshalOmniBufAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("depth 31 repeated submsg = %v, want ErrMaxDepth", err)
+	}
+
+	okRepSub30 := makeChain(30, &CycleNode{Children: []*CycleNode{{Id: 1}}})
+	if _, err := okRepSub30.TryMarshalOmniBufAppend(nil); err != nil {
+		t.Fatalf("depth 30 repeated submsg failed: %v", err)
+	}
+
+	// Opaque singular dirty field at depth 32 makes total depth 33 -> must fail.
+	var opDeep OpaqueCycleNode
+	opDeep.SetNext(ok32)
+	if _, err := opDeep.TryMarshalAppend(nil); !errors.Is(err, omnibuf.ErrMaxDepth) {
+		t.Fatalf("OpaqueCycleNode.TryMarshalAppend(depth 32 child => total 33) = %v, want ErrMaxDepth", err)
+	}
+}
+`
+	if err := os.WriteFile(testFile, []byte(testSource), 0o600); err != nil {
+		t.Fatalf("write test file: %v", err)
+	}
+	if out, err := runGoInRoot(t, "test", "-race", "-v", generated, testFile); err != nil {
+		t.Fatalf("generated depth limits test failed:\n%s", out)
+	}
+}

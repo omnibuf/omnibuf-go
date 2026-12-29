@@ -189,6 +189,11 @@ var validVectorSpecRefs = map[string]specRef{
 	"empty_containers_concat_after_nonempty":       {section: "§2 (#sec-2), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
 	"nested_submsg_concat_field0_then_data":        {section: "§2 (#sec-2), §6.4 (#sec-6-4), §8.2 (#sec-8-2)"},
 	"concat_submsg_and_dup_map_keys_all_tiers":     {section: "§2 (#sec-2), §6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
+
+	// Category S: Cross-language security audit regression vectors
+	"audit_s_middle_non_ascii_strings_9_to_64":   {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
+	"audit_s_split_repeated_array_segments":      {section: "§2 (#sec-2), §6.4 (#sec-6-4), §6.5 (#sec-6-5)"},
+	"audit_s_map_u64_duplicate_keys_above_53bit": {section: "§2 (#sec-2), §6.1 (#sec-6-1), §6.6 (#sec-6-6)"},
 }
 
 // invalidCaseSpecRefs maps every invalid wire conformance case to the
@@ -348,6 +353,20 @@ var invalidCaseSpecRefs = map[string]specRef{
 	"invalid_submsg_array_elem2_bad_utf8":          {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)"},
 	"invalid_map_submsg_val_truncated":             {section: "§6.4 (#sec-6-4), §6.6 (#sec-6-6), §10 (#sec-10)"},
 	"invalid_overlong_field0_wrong_wire_type":      {section: "§3.3 (#sec-3-3), §8.2 (#sec-8-2), §10 (#sec-10)"},
+
+	// Category S invalid cases: security audit regression suite
+	"invalid_signed_neg10_bytes_length_loop_guard":        {section: "§3.1 (#sec-3-1), §6.4 (#sec-6-4), §10 (#sec-10)"},
+	"invalid_signed_neg10_submsg_length_loop_guard":       {section: "§3.1 (#sec-3-1), §6.4 (#sec-6-4), §10 (#sec-10)"},
+	"invalid_signed_neg1_array_count_wrap":                {section: "§3.1 (#sec-3-1), §6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_signed_neg1_map_count_wrap":                  {section: "§3.1 (#sec-3-1), §6.6 (#sec-6-6), §10 (#sec-10)"},
+	"invalid_canonical_array_oom_amplification_7b":        {section: "§6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_canonical_submsg_array_oom_amplification":    {section: "§6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_unknown_wire_string_array_bad_utf8":          {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §7 (#sec-7), §10 (#sec-10)"},
+	"invalid_unknown_wire_submsg_bad_utf8":                {section: "§6.4 (#sec-6-4), §7 (#sec-7), §10 (#sec-10)"},
+	"invalid_mismatched_known_field_wire_string_bad_utf8": {section: "§2 (#sec-2), §6.4 (#sec-6-4), §7 (#sec-7), §10 (#sec-10)"},
+	"invalid_inner_field0_overflows_submsg_boundary":      {section: "§6.4 (#sec-6-4), §8.2 (#sec-8-2), §10 (#sec-10)"},
+	"invalid_field0_children_map_wrong_value_type":        {section: "§6.6 (#sec-6-6), §8.1 (#sec-8-1), §8.2 (#sec-8-2), §10 (#sec-10)"},
+	"invalid_depth_32_submsg_with_scalar_array":           {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)"},
 }
 
 func validateSpecSectionAnchors(t *testing.T, caseName, specSection string) {

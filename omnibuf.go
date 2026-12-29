@@ -171,7 +171,7 @@ func skipLargeContainer(packet []byte, pos int) (int, bool) {
 // ValidateValue validates a single field payload starting at data[pos] with wire type wt
 // at the given container nesting depth, enforcing MaxNestingDepth and full inner validation.
 func ValidateValue(data []byte, pos int, wt uint8, depth int) (int, error) {
-	return skipValueWithMaxDepthChecked(data, pos, wt, depth, MaxNestingDepth, false)
+	return skipValueWithMaxDepthChecked(data, pos, wt, depth, MaxNestingDepth, true)
 }
 
 // ValidateValueWithMaxDepth validates a single field payload starting at data[pos] with wire type wt
@@ -180,7 +180,7 @@ func ValidateValueWithMaxDepth(data []byte, pos int, wt uint8, depth, maxDepth i
 	if maxDepth <= 0 {
 		maxDepth = MaxNestingDepth
 	}
-	return skipValueWithMaxDepthChecked(data, pos, wt, depth, maxDepth, false)
+	return skipValueWithMaxDepthChecked(data, pos, wt, depth, maxDepth, true)
 }
 
 func skipValue(b []byte, pos int, wireType uint8) (int, error) {
@@ -313,7 +313,7 @@ func validateContainerEntryWithMaxDepthChecked(body []byte, p int, wt uint8, dep
 }
 
 func validateMessageBytes(data []byte, depth int) error {
-	return validateMessageBytesWithMaxDepthChecked(data, depth, MaxNestingDepth, false)
+	return validateMessageBytesWithMaxDepthChecked(data, depth, MaxNestingDepth, true)
 }
 
 func validateMessageBytesWithMaxDepthChecked(data []byte, depth, maxDepth int, checkUTF8 bool) error {

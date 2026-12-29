@@ -118,9 +118,9 @@ func TestEdge_InvalidUTF8RejectedByHeaderHopReaders(t *testing.T) {
 	}
 }
 
-// Only DecodeBlind validates the contents of unknown fields (it has no schema
-// and decodes everything); schema-aware decoders skip unknown fields by length.
-func TestEdge_InvalidUTF8InUnknownFieldsRejectedByBlind(t *testing.T) {
+// All decoders enforce UTF-8 validity on WireString payloads even when skipping
+// unknown fields or unknown containers.
+func TestEdge_InvalidUTF8InUnknownFieldsRejectedAllTiers(t *testing.T) {
 	cases := map[string][]byte{}
 	{
 		e := NewEncoder(32)
@@ -142,10 +142,7 @@ func TestEdge_InvalidUTF8InUnknownFieldsRejectedByBlind(t *testing.T) {
 	}
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := DecodeBlind(raw); err == nil {
-				t.Fatalf("DecodeBlind accepted invalid UTF-8 in %s", name)
-			}
-			requireAllTiersAgree(t, raw) // schema tiers skip without inspecting
+			requireAllTiersReject(t, raw)
 		})
 	}
 }

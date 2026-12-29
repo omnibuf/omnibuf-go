@@ -502,12 +502,30 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 	emitMarshalBody := true
 	if flatScalar {
 		emitFlatScalarMarshal(g, typeName, orderedFields)
+		g.P("func (x *", typeName, ") marshalOmniBufAppendDepth(dst []byte, depth int) ([]byte, error) {")
+		g.P("	if depth > omnibuf.MaxNestingDepth {")
+		g.P(`		return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)`)
+		g.P("	}")
+		g.P("	return x.MarshalOmniBufAppend(dst), nil")
+		g.P("}")
+		g.P()
 		emitMarshalBody = false
 	} else {
 		g.P("// MarshalOmniBufAppend encodes ", typeName, " in a single forward pass using generated field tags.")
 		g.P("func (x *", typeName, ") MarshalOmniBufAppend(dst []byte) []byte {")
+		g.P("	out, err := x.marshalOmniBufAppendDepth(dst, 0)")
+		g.P("	if err != nil {")
+		g.P("		panic(err)")
+		g.P("	}")
+		g.P("	return out")
+		g.P("}")
+		g.P()
+		g.P("func (x *", typeName, ") marshalOmniBufAppendDepth(dst []byte, depth int) ([]byte, error) {")
 	}
 	if emitMarshalBody {
+		g.P("	if depth > omnibuf.MaxNestingDepth {")
+		g.P(`		return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)`)
+		g.P("	}")
 		g.P("	if dst == nil {")
 		g.P("		minSize := x.MinWireSizeOmniBuf(0)")
 		g.P("		dst = make([]byte, 0, max(32, minSize+minSize/4+16))")
@@ -529,11 +547,19 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 				g.P("		lenPos_", i, " := len(dst)")
 				g.P("		if x.", f.GoName, ".MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {")
 				g.P("			dst = append(dst, 0, 0, 0, 0)")
-				g.P("			dst = x.", f.GoName, ".MarshalOmniBufAppend(dst)")
+				g.P("			var err error")
+				g.P("			dst, err = x.", f.GoName, ".marshalOmniBufAppendDepth(dst, depth+1)")
+				g.P("			if err != nil {")
+				g.P("				return nil, err")
+				g.P("			}")
 				g.P("			dst = wire.BackpatchContainerLen4(dst, lenPos_", i, ")")
 				g.P("		} else {")
 				g.P("			dst = append(dst, 0, 0)")
-				g.P("			dst = x.", f.GoName, ".MarshalOmniBufAppend(dst)")
+				g.P("			var err error")
+				g.P("			dst, err = x.", f.GoName, ".marshalOmniBufAppendDepth(dst, depth+1)")
+				g.P("			if err != nil {")
+				g.P("				return nil, err")
+				g.P("			}")
 				emitBackpatchSubmsgLen(g, "dst", fmt.Sprintf("lenPos_%d", i))
 				g.P("		}")
 				g.P("\t}")
@@ -542,6 +568,9 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 
 			if f.Desc.IsMap() {
 				g.P("\tif len(x.", f.GoName, ") > 0 {")
+				g.P("		if depth+1 > omnibuf.MaxNestingDepth {")
+				g.P(`			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+1, omnibuf.MaxNestingDepth)`)
+				g.P("		}")
 				emitConstTag(g, "dst", rawTag)
 				g.P("		dst = wire.EncodeMapStringUint(dst, x.", f.GoName, ", true)")
 				g.P("\t}")
@@ -550,6 +579,15 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 
 			if f.Desc.IsList() {
 				g.P("\tif len(x.", f.GoName, ") > 0 {")
+				if f.Desc.Kind() == protoreflect.MessageKind {
+					g.P("		if depth+2 > omnibuf.MaxNestingDepth {")
+					g.P(`			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+2, omnibuf.MaxNestingDepth)`)
+					g.P("		}")
+				} else {
+					g.P("		if depth+1 > omnibuf.MaxNestingDepth {")
+					g.P(`			return nil, fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth+1, omnibuf.MaxNestingDepth)`)
+					g.P("		}")
+				}
 				emitConstTag(g, "dst", rawTag)
 				switch f.Desc.Kind() {
 				case protoreflect.StringKind:
@@ -612,12 +650,20 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 					g.P("				eLenPos := len(dst)")
 					g.P("				if elem != nil && elem.MinWireSizeOmniBuf(0) > wire.Max2BContainerLen {")
 					g.P("					dst = append(dst, 0, 0, 0, 0)")
-					g.P("					dst = elem.MarshalOmniBufAppend(dst)")
+					g.P("					var err error")
+					g.P("					dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)")
+					g.P("					if err != nil {")
+					g.P("						return nil, err")
+					g.P("					}")
 					g.P("					dst = wire.BackpatchContainerLen4(dst, eLenPos)")
 					g.P("				} else {")
 					g.P("					dst = append(dst, 0, 0)")
 					g.P("					if elem != nil {")
-					g.P("						dst = elem.MarshalOmniBufAppend(dst)")
+					g.P("						var err error")
+					g.P("						dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)")
+					g.P("						if err != nil {")
+					g.P("							return nil, err")
+					g.P("						}")
 					g.P("					}")
 					emitBackpatchSubmsgLen(g, "dst", "eLenPos")
 					g.P("				}")
@@ -630,7 +676,11 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 					g.P("				eLenPos := len(dst)")
 					g.P("				dst = append(dst, 0, 0)")
 					g.P("				if elem != nil {")
-					g.P("					dst = elem.MarshalOmniBufAppend(dst)")
+					g.P("					var err error")
+					g.P("					dst, err = elem.marshalOmniBufAppendDepth(dst, depth+2)")
+					g.P("					if err != nil {")
+					g.P("						return nil, err")
+					g.P("					}")
 					g.P("				}")
 					emitBackpatchSubmsgLen(g, "dst", "eLenPos")
 					g.P("			}")
@@ -692,15 +742,22 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 				g.P("\t}")
 			}
 		}
-		g.P("	return dst")
+		g.P("	return dst, nil")
 		g.P("}")
 		g.P()
 	}
 
 	g.P("// ValidateOmniBufUTF8 verifies that all string fields in ", typeName, " contain valid UTF-8.")
 	g.P("func (x *", typeName, ") ValidateOmniBufUTF8() error {")
+	g.P("	return x.validateOmniBufUTF8Depth(0)")
+	g.P("}")
+	g.P()
+	g.P("func (x *", typeName, ") validateOmniBufUTF8Depth(depth int) error {")
 	g.P("	if x == nil {")
 	g.P("		return nil")
+	g.P("	}")
+	g.P("	if depth > omnibuf.MaxNestingDepth {")
+	g.P(`		return fmt.Errorf("%w: nesting depth %d exceeds %d", omnibuf.ErrMaxDepth, depth, omnibuf.MaxNestingDepth)`)
 	g.P("	}")
 	for _, f := range msg.Fields {
 		if f.Desc.IsMap() {
@@ -723,7 +780,7 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 				if messageHasStringFields(f.Message, nil) {
 					g.P("	for _, elem := range x.", f.GoName, " {")
 					g.P("		if elem != nil {")
-					g.P("			if err := elem.ValidateOmniBufUTF8(); err != nil {")
+					g.P("			if err := elem.validateOmniBufUTF8Depth(depth + 2); err != nil {")
 					g.P("				return err")
 					g.P("			}")
 					g.P("		}")
@@ -740,7 +797,7 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 		case protoreflect.MessageKind:
 			if messageHasStringFields(f.Message, nil) {
 				g.P("	if x.", f.GoName, " != nil {")
-				g.P("		if err := x.", f.GoName, ".ValidateOmniBufUTF8(); err != nil {")
+				g.P("		if err := x.", f.GoName, ".validateOmniBufUTF8Depth(depth + 1); err != nil {")
 				g.P("			return err")
 				g.P("		}")
 				g.P("	}")
@@ -756,10 +813,10 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 	g.P("	if x == nil {")
 	g.P(`		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")`)
 	g.P("	}")
-	g.P("	if err := x.ValidateOmniBufUTF8(); err != nil {")
+	g.P("	if err := x.validateOmniBufUTF8Depth(0); err != nil {")
 	g.P("		return nil, err")
 	g.P("	}")
-	g.P("	return x.MarshalOmniBufAppend(dst), nil")
+	g.P("	return x.marshalOmniBufAppendDepth(dst, 0)")
 	g.P("}")
 	g.P()
 
@@ -779,10 +836,11 @@ func generateOpenStructCodec(g *protogen.GeneratedFile, msg *protogen.Message) {
 		g.P("	if x == nil {")
 		g.P(`		return nil, fmt.Errorf("omnibuf: Marshal requires non-nil pointer")`)
 		g.P("	}")
-		g.P("	if err := x.ValidateOmniBufUTF8(); err != nil {")
+		g.P("	if err := x.validateOmniBufUTF8Depth(0); err != nil {")
 		g.P("		return nil, err")
 		g.P("	}")
-		g.P("	return x.MarshalOmniBufSelfDescribingAppend(dst), nil")
+		g.P("	dst = append(dst, _omnibufField0_", typeName, "...)")
+		g.P("	return x.marshalOmniBufAppendDepth(dst, 0)")
 		g.P("}")
 		g.P()
 	} else {
@@ -1784,30 +1842,38 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 		}
 	}
 	g.P("func (x *", name, ") appendDirtyField(b []byte, fnum uint16) []byte {")
+	g.P("	out, err := x.tryAppendDirtyField(b, fnum)")
+	g.P("	if err != nil {")
+	g.P("		panic(err)")
+	g.P("	}")
+	g.P("	return out")
+	g.P("}")
+	g.P()
+	g.P("func (x *", name, ") tryAppendDirtyField(b []byte, fnum uint16) ([]byte, error) {")
 	g.P("	switch fnum {")
 	for _, f := range sortedFields {
 		fnum := uint16(f.Desc.Number())
 		privName := "f_" + f.Desc.TextName()
 		g.P("	case ", fnum, ":")
 		if f.Desc.Kind() == protoreflect.BoolKind && !f.Desc.IsList() {
-			g.P("		if !x.", privName, " { return b }")
-			g.P("		return wire.AppendVarint(b, ", (uint64(fnum)<<4)|uint64(wire.WireBoolTrue), ")")
+			g.P("		if !x.", privName, " { return b, nil }")
+			g.P("		return wire.AppendVarint(b, ", (uint64(fnum)<<4)|uint64(wire.WireBoolTrue), "), nil")
 			continue
 		}
 		if f.Desc.Kind() == protoreflect.MessageKind && !f.Desc.IsList() && !f.Desc.IsMap() {
-			g.P("		if x.", privName, " == nil { return b }")
+			g.P("		if x.", privName, " == nil { return b, nil }")
 		} else if f.Desc.IsMap() || f.Desc.IsList() {
-			g.P("		if len(x.", privName, ") == 0 { return b }")
+			g.P("		if len(x.", privName, ") == 0 { return b, nil }")
 		} else {
 			switch f.Desc.Kind() {
 			case protoreflect.StringKind, protoreflect.BytesKind:
-				g.P("		if len(x.", privName, ") == 0 { return b }")
+				g.P("		if len(x.", privName, ") == 0 { return b, nil }")
 			case protoreflect.FloatKind:
-				g.P("		if math.Float32bits(x.", privName, ") == 0 { return b }")
+				g.P("		if math.Float32bits(x.", privName, ") == 0 { return b, nil }")
 			case protoreflect.DoubleKind:
-				g.P("		if math.Float64bits(x.", privName, ") == 0 { return b }")
+				g.P("		if math.Float64bits(x.", privName, ") == 0 { return b, nil }")
 			default:
-				g.P("		if x.", privName, " == 0 { return b }")
+				g.P("		if x.", privName, " == 0 { return b, nil }")
 			}
 		}
 
@@ -1815,33 +1881,33 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 		emitConstTag(g, "b", rawTag)
 
 		if f.Desc.IsMap() {
-			g.P("		return wire.EncodeMapStringUint(b, x.", privName, ", true)")
+			g.P("		return wire.EncodeMapStringUint(b, x.", privName, ", true), nil")
 			continue
 		}
 		if f.Desc.IsList() {
 			switch f.Desc.Kind() {
 			case protoreflect.StringKind:
-				g.P("		return wire.EncodeStringArr(b, x.", privName, ")")
+				g.P("		return wire.EncodeStringArr(b, x.", privName, "), nil")
 			case protoreflect.BytesKind:
-				g.P("		return wire.EncodeBytesArr(b, x.", privName, ")")
+				g.P("		return wire.EncodeBytesArr(b, x.", privName, "), nil")
 			case protoreflect.BoolKind:
-				g.P("		return wire.EncodeBoolArr(b, x.", privName, ")")
+				g.P("		return wire.EncodeBoolArr(b, x.", privName, "), nil")
 			case protoreflect.Uint32Kind, protoreflect.Uint64Kind:
-				g.P("		return wire.EncodeUintArr(b, x.", privName, ")")
+				g.P("		return wire.EncodeUintArr(b, x.", privName, "), nil")
 			case protoreflect.Sint32Kind, protoreflect.Int32Kind, protoreflect.Sint64Kind, protoreflect.Int64Kind:
-				g.P("		return wire.EncodeSintArr(b, x.", privName, ")")
+				g.P("		return wire.EncodeSintArr(b, x.", privName, "), nil")
 			case protoreflect.Fixed32Kind:
-				g.P("		return wire.EncodeFixed32Arr(b, x.", privName, ", wire.WireFixed32)")
+				g.P("		return wire.EncodeFixed32Arr(b, x.", privName, ", wire.WireFixed32), nil")
 			case protoreflect.Fixed64Kind:
-				g.P("		return wire.EncodeFixed64Arr(b, x.", privName, ", wire.WireFixed64)")
+				g.P("		return wire.EncodeFixed64Arr(b, x.", privName, ", wire.WireFixed64), nil")
 			case protoreflect.Sfixed32Kind:
-				g.P("		return wire.EncodeFixed32Arr(b, x.", privName, ", wire.WireSfixed32)")
+				g.P("		return wire.EncodeFixed32Arr(b, x.", privName, ", wire.WireSfixed32), nil")
 			case protoreflect.Sfixed64Kind:
-				g.P("		return wire.EncodeFixed64Arr(b, x.", privName, ", wire.WireSfixed64)")
+				g.P("		return wire.EncodeFixed64Arr(b, x.", privName, ", wire.WireSfixed64), nil")
 			case protoreflect.FloatKind:
-				g.P("		return wire.EncodeFloat32Arr(b, x.", privName, ")")
+				g.P("		return wire.EncodeFloat32Arr(b, x.", privName, "), nil")
 			case protoreflect.DoubleKind:
-				g.P("		return wire.EncodeFloat64Arr(b, x.", privName, ")")
+				g.P("		return wire.EncodeFloat64Arr(b, x.", privName, "), nil")
 			case protoreflect.MessageKind:
 				g.P("		lenPos := len(b)")
 				g.P("		b = append(b, 0, 0, wire.WireSubMsg)")
@@ -1850,51 +1916,59 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 				g.P("			eLenPos := len(b)")
 				g.P("			b = append(b, 0, 0)")
 				g.P("			if elem != nil {")
-				g.P("				b = elem.MarshalOmniBufAppend(b)")
+				g.P("				var err error")
+				g.P("				b, err = elem.marshalOmniBufAppendDepth(b, 2)")
+				g.P("				if err != nil {")
+				g.P("					return nil, err")
+				g.P("				}")
 				g.P("			}")
 				emitBackpatchSubmsgLen(g, "b", "eLenPos")
 				g.P("		}")
-				g.P("		return wire.BackpatchContainerLen(b, lenPos)")
+				g.P("		return wire.BackpatchContainerLen(b, lenPos), nil")
 			}
 			continue
 		}
 
 		switch f.Desc.Kind() {
 		case protoreflect.Uint32Kind:
-			g.P("		return wire.AppendVarint(b, uint64(x.", privName, "))")
+			g.P("		return wire.AppendVarint(b, uint64(x.", privName, ")), nil")
 		case protoreflect.Uint64Kind:
-			g.P("		return wire.AppendVarint(b, x.", privName, ")")
+			g.P("		return wire.AppendVarint(b, x.", privName, "), nil")
 		case protoreflect.Sint32Kind, protoreflect.Int32Kind:
-			g.P("		return wire.AppendVarint(b, wire.EncodeZigZag(int64(x.", privName, ")))")
+			g.P("		return wire.AppendVarint(b, wire.EncodeZigZag(int64(x.", privName, "))), nil")
 		case protoreflect.Sint64Kind, protoreflect.Int64Kind:
-			g.P("		return wire.AppendVarint(b, wire.EncodeZigZag(x.", privName, "))")
+			g.P("		return wire.AppendVarint(b, wire.EncodeZigZag(x.", privName, ")), nil")
 		case protoreflect.Fixed32Kind, protoreflect.Sfixed32Kind:
 			g.P("		v := uint32(x.", privName, ")")
-			g.P("		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))")
+			g.P("		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24)), nil")
 		case protoreflect.Fixed64Kind, protoreflect.Sfixed64Kind:
 			g.P("		v := uint64(x.", privName, ")")
-			g.P("		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))")
+			g.P("		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56)), nil")
 		case protoreflect.FloatKind:
 			g.P("		v := math.Float32bits(x.", privName, ")")
-			g.P("		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))")
+			g.P("		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24)), nil")
 		case protoreflect.DoubleKind:
 			g.P("		v := math.Float64bits(x.", privName, ")")
-			g.P("		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))")
+			g.P("		return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24), byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56)), nil")
 		case protoreflect.StringKind, protoreflect.BytesKind:
 			g.P("		b = wire.AppendVarint(b, uint64(len(x.", privName, ")))")
-			g.P("		return append(b, x.", privName, "...)")
+			g.P("		return append(b, x.", privName, "...), nil")
 		case protoreflect.MessageKind:
 			g.P("		lenPos := len(b)")
 			g.P("		b = append(b, 0, 0)")
 			g.P("		if x.", privName, " != nil {")
-			g.P("			b = x.", privName, ".MarshalOmniBufAppend(b)")
+			g.P("			var err error")
+			g.P("			b, err = x.", privName, ".marshalOmniBufAppendDepth(b, 1)")
+			g.P("			if err != nil {")
+			g.P("				return nil, err")
+			g.P("			}")
 			g.P("		}")
 			emitBackpatchSubmsgLen(g, "b", "lenPos")
-			g.P("		return b")
+			g.P("		return b, nil")
 		}
 	}
 	g.P("	}")
-	g.P("	return b")
+	g.P("	return b, nil")
 	g.P("}")
 	g.P()
 	g.P("func (x *", name, ") validateDirtyUTF8() error {")
@@ -1927,7 +2001,7 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 					g.P("	if (x.dirty & ", bitExpr, ") != 0 {")
 					g.P("		for _, elem := range x.", privName, " {")
 					g.P("			if elem != nil {")
-					g.P("				if err := elem.ValidateOmniBufUTF8(); err != nil {")
+					g.P("				if err := elem.validateOmniBufUTF8Depth(2); err != nil {")
 					g.P("					return err")
 					g.P("				}")
 					g.P("			}")
@@ -1945,7 +2019,7 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 		case protoreflect.MessageKind:
 			if messageHasStringFields(f.Message, nil) {
 				g.P("	if (x.dirty & ", bitExpr, ") != 0 && x.", privName, " != nil {")
-				g.P("		if err := x.", privName, ".ValidateOmniBufUTF8(); err != nil {")
+				g.P("		if err := x.", privName, ".validateOmniBufUTF8Depth(1); err != nil {")
 				g.P("			return err")
 				g.P("		}")
 				g.P("	}")
@@ -1974,7 +2048,7 @@ func generateOpaqueMessage(g *protogen.GeneratedFile, msg *protogen.Message) {
 	g.P("	if err := x.validateDirtyUTF8(); err != nil {")
 	g.P("		return nil, err")
 	g.P("	}")
-	g.P("	return wire.TrySpliceFields(dst, x.raw, x.dirty, ", maxFnum, ", x.appendDirtyField)")
+	g.P("	return wire.TrySpliceFieldsErr(dst, x.raw, x.dirty, ", maxFnum, ", x.tryAppendDirtyField)")
 	g.P("}")
 	g.P()
 	g.P("// Marshal re-serializes ", name, " into a newly allocated packet, returning an error if x.raw is corrupt.")

@@ -2,13 +2,16 @@ package omnibufgrpc
 
 import (
 	"context"
+	"errors"
 	"net"
 	"reflect"
 	"testing"
 
 	"github.com/omnibuf/omnibuf-go"
+	"github.com/omnibuf/omnibuf-go/omnibufproto"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/mem"
 	"google.golang.org/grpc/test/bufconn"
 )
 
@@ -157,5 +160,27 @@ func TestSelfDescribingCodecEmitsField0(t *testing.T) {
 	}
 	if got := blind["router_id"]; got != "core-nyc-02" {
 		t.Fatalf("blind[router_id] = %v, want %q", got, "core-nyc-02")
+	}
+}
+
+func TestUnmarshalPreCapsMaxBytesBeforeMaterialize(t *testing.T) {
+	c := &Codec{
+		UnmarshalOptions: omnibufproto.UnmarshalOptions{
+			MaxBytes: 32,
+		},
+	}
+	// Construct a multi-chunk BufferSlice whose combined Len() is 2 GiB while
+	// sharing one backing chunk. Calling data.Materialize() would try to copy
+	// 2 GiB into a contiguous slice; checking data.Len() first rejects immediately.
+	chunk := mem.SliceBuffer(make([]byte, 1024*1024))
+	slice := make(mem.BufferSlice, 2048)
+	for i := range slice {
+		slice[i] = chunk
+	}
+
+	var req pingRequest
+	err := c.Unmarshal(slice, &req)
+	if !errors.Is(err, omnibuf.ErrMessageTooLarge) {
+		t.Fatalf("Unmarshal(oversized BufferSlice) = %v, want ErrMessageTooLarge", err)
 	}
 }

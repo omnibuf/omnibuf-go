@@ -157,6 +157,15 @@ func SpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendDirt
 // TrySpliceFields splices unmodified byte ranges from raw and invokes appendDirty
 // for dirty fields, returning an error if raw contains any structurally corrupt wire data.
 func TrySpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendDirty func(dst []byte, fnum uint16) []byte) ([]byte, error) {
+	return TrySpliceFieldsErr(dst, raw, dirtyMask, maxField, func(b []byte, fnum uint16) ([]byte, error) {
+		return appendDirty(b, fnum), nil
+	})
+}
+
+// TrySpliceFieldsErr splices unmodified byte ranges from raw and invokes appendDirty
+// for dirty fields, propagating any encoding error (such as nesting depth limits)
+// and returning an error if raw contains any structurally corrupt wire data.
+func TrySpliceFieldsErr(dst, raw []byte, dirtyMask uint64, maxField uint16, appendDirty func(dst []byte, fnum uint16) ([]byte, error)) ([]byte, error) {
 	n := len(raw)
 	if n > 0 && cap(dst) > 0 {
 		dstStart := uintptr(unsafe.Pointer(unsafe.SliceData(dst)))
@@ -229,7 +238,11 @@ func TrySpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendD
 				}
 				for pending != 0 {
 					df := uint16(bits.TrailingZeros64(pending))
-					dst = appendDirty(dst, df)
+					var err error
+					dst, err = appendDirty(dst, df)
+					if err != nil {
+						return nil, err
+					}
 					emitted |= uint64(1) << df
 					pending &= pending - 1
 				}
@@ -245,7 +258,11 @@ func TrySpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendD
 				dst = append(dst, raw[cleanStart:fieldStart]...)
 			}
 			if (emitted & bit) == 0 {
-				dst = appendDirty(dst, uint16(fnum))
+				var err error
+				dst, err = appendDirty(dst, uint16(fnum))
+				if err != nil {
+					return nil, err
+				}
 				emitted |= bit
 			}
 			cleanStart = fieldEnd
@@ -261,7 +278,11 @@ func TrySpliceFields(dst, raw []byte, dirtyMask uint64, maxField uint16, appendD
 	rem := activeMask &^ emitted
 	for rem != 0 {
 		fnum := uint16(bits.TrailingZeros64(rem))
-		dst = appendDirty(dst, fnum)
+		var err error
+		dst, err = appendDirty(dst, fnum)
+		if err != nil {
+			return nil, err
+		}
 		rem &= rem - 1
 	}
 	return dst, nil

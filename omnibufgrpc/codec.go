@@ -2,6 +2,9 @@
 package omnibufgrpc
 
 import (
+	"fmt"
+
+	"github.com/omnibuf/omnibuf-go"
 	"github.com/omnibuf/omnibuf-go/omnibufproto"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/encoding"
@@ -91,6 +94,9 @@ func (c *Codec) Unmarshal(data mem.BufferSlice, v any) error {
 	opts := omnibufproto.UnmarshalOptions{}
 	if c != nil {
 		opts = c.UnmarshalOptions
+	}
+	if opts.MaxBytes > 0 && data.Len() > opts.MaxBytes {
+		return fmt.Errorf("%w: packet length %d exceeds MaxBytes (%d)", omnibuf.ErrMessageTooLarge, data.Len(), opts.MaxBytes)
 	}
 	raw := data.Materialize()
 	return opts.Unmarshal(raw, v)
