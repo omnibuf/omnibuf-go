@@ -191,9 +191,10 @@ var validVectorSpecRefs = map[string]specRef{
 	"concat_submsg_and_dup_map_keys_all_tiers":     {section: "§2 (#sec-2), §6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
 
 	// Category S: Cross-language security audit regression vectors
-	"audit_s_middle_non_ascii_strings_9_to_64":   {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
-	"audit_s_split_repeated_array_segments":      {section: "§2 (#sec-2), §6.4 (#sec-6-4), §6.5 (#sec-6-5)"},
-	"audit_s_map_u64_duplicate_keys_above_53bit": {section: "§2 (#sec-2), §6.1 (#sec-6-1), §6.6 (#sec-6-6)"},
+	"audit_s_middle_non_ascii_strings_9_to_64":      {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
+	"audit_s_split_repeated_array_segments":         {section: "§2 (#sec-2), §6.4 (#sec-6-4), §6.5 (#sec-6-5)"},
+	"audit_s_map_u64_duplicate_keys_above_53bit":    {section: "§2 (#sec-2), §6.1 (#sec-6-1), §6.6 (#sec-6-6)"},
+	"audit_s_empty_array_of_map_concat_string_keys": {section: "§2 (#sec-2), §6.5 (#sec-6-5), §6.6 (#sec-6-6)"},
 }
 
 // invalidCaseSpecRefs maps every invalid wire conformance case to the
@@ -367,6 +368,9 @@ var invalidCaseSpecRefs = map[string]specRef{
 	"invalid_inner_field0_overflows_submsg_boundary":      {section: "§6.4 (#sec-6-4), §8.2 (#sec-8-2), §10 (#sec-10)"},
 	"invalid_field0_children_map_wrong_value_type":        {section: "§6.6 (#sec-6-6), §8.1 (#sec-8-1), §8.2 (#sec-8-2), §10 (#sec-10)"},
 	"invalid_depth_32_submsg_with_scalar_array":           {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_nested_array_of_submsg_depth_33":             {section: "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)"},
+	"invalid_empty_array_of_map_then_mismatched_key_wt":   {section: "§2 (#sec-2), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §10 (#sec-10)"},
+	"invalid_cross_block_field0_nested_submsg_collision":  {section: "§8.2 (#sec-8-2), §10 (#sec-10)"},
 }
 
 func validateSpecSectionAnchors(t *testing.T, caseName, specSection string) {

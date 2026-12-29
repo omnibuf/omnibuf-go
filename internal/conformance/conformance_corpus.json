@@ -5545,6 +5545,26 @@
           "9007199254740993": "last"
         }
       }
+    },
+    {
+      "name": "audit_s_empty_array_of_map_concat_string_keys",
+      "category": "S_SecurityAudit",
+      "spec_section": "§2 (#sec-2), §6.5 (#sec-6-5), §6.6 (#sec-6-6)",
+      "description": "Empty WireArray(WireMap) concatenated with WireArray(WireMap\u003cstring, uint\u003e) for the same field",
+      "schema": "ManualEmptyArrayOfMapConcat",
+      "wire_hex": "3b050e013b130e030d0a0003036b55",
+      "wire_byte_len": 15,
+      "present_fields": [
+        1,
+        1
+      ],
+      "expected_blind": {
+        "field_1": [
+          {
+            "k": 42
+          }
+        ]
+      }
     }
   ],
   "invalid_cases": [
@@ -6554,6 +6574,29 @@
       "spec_section": "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)",
       "description": "32 nested WireSubMsg containers wrapping a scalar WireArray(WireUint) at depth 33 (exceeds MaxNestingDepth=32)",
       "wire_hex": "3202c73202c13202bb3202b53202af3202a93202a332029d32029732029132028b32028532027f32027932027332026d32026732026132025b32025532024f32024932024332023d32023732023132022b32022532021f32021932021332020db60207000303"
+    },
+    {
+      "name": "invalid_nested_array_of_submsg_depth_33",
+      "category": "MaliciousDepthBomb",
+      "spec_section": "§6.4 (#sec-6-4), §6.5 (#sec-6-5), §10 (#sec-10)",
+      "description": "16 nested WireArray(WireSubMsg) containers wrapping a WireSubMsg at depth 33 (each WireArray+WireSubMsg adds 2 depth)",
+      "wire_hex": "f602c10c03bbf602b50c03aff602a90c03a3f6029d0c0397f602910c038bf602850c037ff602790c0373f6026d0c0367f602610c035bf602550c034ff602490c0343f6023d0c0337f602310c032bf602250c031ff602190c0313f6020d0c0307320201"
+    },
+    {
+      "name": "invalid_empty_array_of_map_then_mismatched_key_wt",
+      "category": "ShapeMismatch",
+      "spec_section": "§2 (#sec-2), §6.5 (#sec-6-5), §6.6 (#sec-6-6), §10 (#sec-10)",
+      "description": "Empty WireArray(WireMap) bound to WireMap\u003cstring, uint\u003e then followed by WireMap\u003cuint, uint\u003e on same field",
+      "blind_only": true,
+      "wire_hex": "3b050e013b130e030d0a0003036b033b110e030b0000030305"
+    },
+    {
+      "name": "invalid_cross_block_field0_nested_submsg_collision",
+      "category": "CorruptField0",
+      "spec_section": "§8.2 (#sec-8-2), §10 (#sec-10)",
+      "description": "Two Field #0 blocks whose merged submsgs[8] map fields #1 and #2 to \"dup\" while both are present in submessage #8",
+      "blind_only": true,
+      "wire_hex": "19237d1f000c0311155d11000a03030764757019237d1f000c0311155d11000a03050764757032020921034105"
     }
   ]
 }

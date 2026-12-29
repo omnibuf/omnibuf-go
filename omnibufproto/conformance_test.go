@@ -4384,6 +4384,43 @@ func buildSecurityAuditVectors(t *testing.T) []ConformanceVector {
 		})
 	}
 
+	// S4: Empty WireArray(WireMap) followed by non-empty WireArray(WireMap<string, uint>)
+	// for the same field number (catches wildcard inner-map shapes checking placeholder key_wt=0
+	// before wildcard handling).
+	{
+		emptyArrBody := []byte{WireMap, 0x01} // elem_wt=WireMap, count=0
+		mapElemBody := cat(
+			[]byte{WireString, WireUint},
+			AppendVarint(nil, 1),
+			AppendVarint(nil, 1), []byte("k"),
+			AppendVarint(nil, 42),
+		)
+		nonEmptyArrBody := cat(
+			[]byte{WireMap},
+			AppendVarint(nil, 1),
+			AppendVarint(nil, uint64(len(mapElemBody))),
+			mapElemBody,
+		)
+		pktEmptyArrMap := cat(
+			appendTag(nil, 1, WireArray), AppendVarint(nil, uint64(len(emptyArrBody))), emptyArrBody,
+			appendTag(nil, 1, WireArray), AppendVarint(nil, uint64(len(nonEmptyArrBody))), nonEmptyArrBody,
+		)
+		blindEmptyArrMap, err := DecodeBlind(pktEmptyArrMap)
+		if err != nil {
+			t.Fatalf("DecodeBlind(empty array of map concat): %v", err)
+		}
+		out = append(out, ConformanceVector{
+			Name:          "audit_s_empty_array_of_map_concat_string_keys",
+			Category:      "S_SecurityAudit",
+			Description:   "Empty WireArray(WireMap) concatenated with WireArray(WireMap<string, uint>) for the same field",
+			Schema:        "ManualEmptyArrayOfMapConcat",
+			WireHex:       hex.EncodeToString(pktEmptyArrMap),
+			WireByteLen:   len(pktEmptyArrMap),
+			PresentFields: inspectPresentFields(pktEmptyArrMap),
+			ExpectedBlind: sanitizeBlindMapForGoldenJSON(blindEmptyArrMap).(map[string]any),
+		})
+	}
+
 	return out
 }
 
@@ -4391,6 +4428,9 @@ func buildSecurityAuditInvalidWireCases() []InvalidWireCase {
 	var out []InvalidWireCase
 	add := func(name, category, desc string, raw []byte) {
 		out = append(out, InvalidWireCase{Name: name, Category: category, Description: desc, WireHex: hex.EncodeToString(raw)})
+	}
+	addBlindOnly := func(name, category, desc string, raw []byte) {
+		out = append(out, InvalidWireCase{Name: name, Category: category, Description: desc, BlindOnly: true, WireHex: hex.EncodeToString(raw)})
 	}
 	cat := func(parts ...[]byte) []byte {
 		var b []byte
@@ -4486,6 +4526,46 @@ func buildSecurityAuditInvalidWireCases() []InvalidWireCase {
 	add("invalid_depth_32_submsg_with_scalar_array", "MaliciousDepthBomb",
 		"32 nested WireSubMsg containers wrapping a scalar WireArray(WireUint) at depth 33 (exceeds MaxNestingDepth=32)",
 		depth32WithArr)
+
+	// 13. 16 nested WireArray(WireSubMsg) wrapping an inner WireSubMsg (16*2 + 1 = depth 33 > 32).
+	// Catches typed decoders that count WireArray(WireSubMsg) as +1 depth instead of +2.
+	arrSubDepth33 := cat(appendTag(nil, 8, WireSubMsg), AppendVarint(nil, 0)) // inner submsg at depth 33
+	for range 16 {
+		elem := cat(AppendVarint(nil, uint64(len(arrSubDepth33))), arrSubDepth33)
+		arrBody := cat([]byte{WireSubMsg}, AppendVarint(nil, 1), elem)
+		arrSubDepth33 = cat(appendTag(nil, 11, WireArray), AppendVarint(nil, uint64(len(arrBody))), arrBody)
+	}
+	add("invalid_nested_array_of_submsg_depth_33", "MaliciousDepthBomb",
+		"16 nested WireArray(WireSubMsg) containers wrapping a WireSubMsg at depth 33 (each WireArray+WireSubMsg adds 2 depth)",
+		arrSubDepth33)
+
+	// 14. Empty WireArray(WireMap) followed by concrete WireMap<string, uint> then conflicting WireMap<uint, uint>.
+	emptyArrMapBody := []byte{WireMap, 0x01}
+	strMapElem := cat([]byte{WireString, WireUint}, AppendVarint(nil, 1), AppendVarint(nil, 1), []byte("k"), AppendVarint(nil, 1))
+	strArrMapBody := cat([]byte{WireMap}, AppendVarint(nil, 1), AppendVarint(nil, uint64(len(strMapElem))), strMapElem)
+	uintMapElem := cat([]byte{WireUint, WireUint}, AppendVarint(nil, 1), AppendVarint(nil, 1), AppendVarint(nil, 2))
+	uintArrMapBody := cat([]byte{WireMap}, AppendVarint(nil, 1), AppendVarint(nil, uint64(len(uintMapElem))), uintMapElem)
+	addBlindOnly("invalid_empty_array_of_map_then_mismatched_key_wt", "ShapeMismatch",
+		"Empty WireArray(WireMap) bound to WireMap<string, uint> then followed by WireMap<uint, uint> on same field",
+		cat(
+			appendTag(nil, 1, WireArray), AppendVarint(nil, uint64(len(emptyArrMapBody))), emptyArrMapBody,
+			appendTag(nil, 1, WireArray), AppendVarint(nil, uint64(len(strArrMapBody))), strArrMapBody,
+			appendTag(nil, 1, WireArray), AppendVarint(nil, uint64(len(uintArrMapBody))), uintArrMapBody,
+		))
+
+	// 15. Cross-block Field #0 recursive collision inside nested submsgs[8] (block 1 maps 1->"dup", block 2 maps 2->"dup", both present).
+	subMeta1 := cat(appendTag(nil, 2, WireMap), AppendVarint(nil, 8), []byte{WireUint, WireString}, AppendVarint(nil, 1), AppendVarint(nil, 1), AppendVarint(nil, 3), []byte("dup"))
+	f0Block1 := cat(appendTag(nil, 3, WireMap), AppendVarint(nil, uint64(4+len(subMeta1)+1)), []byte{WireUint, WireSubMsg}, AppendVarint(nil, 1), AppendVarint(nil, 8), AppendVarint(nil, uint64(len(subMeta1))), subMeta1)
+	subMeta2 := cat(appendTag(nil, 2, WireMap), AppendVarint(nil, 8), []byte{WireUint, WireString}, AppendVarint(nil, 1), AppendVarint(nil, 2), AppendVarint(nil, 3), []byte("dup"))
+	f0Block2 := cat(appendTag(nil, 3, WireMap), AppendVarint(nil, uint64(4+len(subMeta2)+1)), []byte{WireUint, WireSubMsg}, AppendVarint(nil, 1), AppendVarint(nil, 8), AppendVarint(nil, uint64(len(subMeta2))), subMeta2)
+	subBodyBoth := cat(AppendVarint(appendTag(nil, 1, WireUint), 1), AppendVarint(appendTag(nil, 2, WireUint), 2))
+	addBlindOnly("invalid_cross_block_field0_nested_submsg_collision", "CorruptField0",
+		"Two Field #0 blocks whose merged submsgs[8] map fields #1 and #2 to \"dup\" while both are present in submessage #8",
+		cat(
+			appendTag(nil, 0, WireSubMsg), AppendVarint(nil, uint64(len(f0Block1))), f0Block1,
+			appendTag(nil, 0, WireSubMsg), AppendVarint(nil, uint64(len(f0Block2))), f0Block2,
+			appendTag(nil, 8, WireSubMsg), AppendVarint(nil, uint64(len(subBodyBoth))), subBodyBoth,
+		))
 
 	return out
 }
