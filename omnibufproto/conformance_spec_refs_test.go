@@ -10,7 +10,7 @@ type specRef struct {
 	approx  bool
 }
 
-// validSpecAnchors enumerates the section anchors defined in omnibuf.com/src/pages/spec.astro
+// validSpecAnchors enumerates the section anchors defined in omnibuf.com/src/pages/spec/v1.astro
 // (Wire Format Specification v1).
 var validSpecAnchors = map[string]bool{
 	"#sec-1":    true,
