@@ -9,8 +9,8 @@ replace (
 
 require (
 	connectrpc.com/connect/v2 v2.2.0
-	github.com/omnibuf/omnibuf-go v0.2.18
-	github.com/omnibuf/omnibuf-go/omnibufproto v0.2.18
+	github.com/omnibuf/omnibuf-go v0.2.19
+	github.com/omnibuf/omnibuf-go/omnibufproto v0.2.19
 )
 
 require (
