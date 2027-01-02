@@ -23,7 +23,7 @@ func TestAppendArrayHeaderAndEncodeBytesArr(t *testing.T) {
 		t.Fatalf("AppendUintArrBody = (%v, %v), want ([1 2 3], true)", got, ok)
 	}
 
-	items := [][]byte{[]byte("alpha"), {}, []byte{0x00, 0xff, 0x7f}}
+	items := [][]byte{[]byte("alpha"), {}, {0x00, 0xff, 0x7f}}
 	enc := EncodeBytesArr(nil, items)
 	bLen, bn := DecodeVarint(enc)
 	if bn == 0 || int(bLen) != len(enc)-bn {
