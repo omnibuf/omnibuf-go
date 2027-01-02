@@ -33,7 +33,7 @@ func initCovShm() {
 	if err != nil {
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	data, err := syscall.Mmap(int(f.Fd()), 0, covTotalBytes, syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_SHARED)
 	if err != nil {
