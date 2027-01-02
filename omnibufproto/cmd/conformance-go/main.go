@@ -22,6 +22,7 @@ import (
 )
 
 func main() {
+	initCovShm()
 	in := bufio.NewReaderSize(os.Stdin, 64*1024)
 	out := bufio.NewWriterSize(os.Stdout, 64*1024)
 
@@ -37,6 +38,7 @@ func main() {
 		}
 
 		resp := handleRequest(&req)
+		flushCovShm()
 		if err := conformance.WriteFrame(out, resp); err != nil {
 			fmt.Fprintf(os.Stderr, "conformance-go: write frame error: %v\n", err)
 			os.Exit(1)
